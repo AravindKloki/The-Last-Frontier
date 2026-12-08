@@ -17,7 +17,7 @@
 | Target | AAA production vision |
 | Engine proposal | Unreal Engine 5 |
 
-**Version:** 1.0
+**Version:** 1.1 — side missions are now strictly non-repetitive (§6)
 
 ---
 
@@ -238,7 +238,14 @@ The final mission and epilogue vary depending on the player's decisions.
 
 # 6. SIDE MISSIONS AND OPTIONAL STORYLINES
 
-Side missions should contain independent stories rather than simple repetitive activities.
+**Rule: no repetitive side missions.** Every side mission is hand-authored and happens exactly once. There are no radiant, procedurally generated or repeatable quests ("clear another camp", "fetch another crate"). Each side mission must have:
+
+- its own story and characters,
+- its own mechanic that is not reused by another side mission (tracking and herding, a timed rescue, a duel, an investigation, etc.),
+- at least two different resolutions, and
+- a permanent consequence in the world that the player can see afterwards.
+
+Systemic activities (hunting, fishing, trading) remain open-ended, but they are activities, not missions, and never pose as quests.
 
 ### Major side-story chains
 
@@ -250,7 +257,15 @@ Side missions should contain independent stories rather than simple repetitive a
 
 ### Optional activities
 
-Hunting · Fishing · Horse taming · Motorcycle exploration · Treasure hunting · Gambling · Bounty contracts · Weapon collecting · Crafting · Settlement development · Underground trading · Ancient technology discoveries · Photography and wildlife documentation.
+Hunting · Fishing · Horse taming · Motorcycle exploration · Treasure hunting (each treasure map is unique) · Gambling · Hand-authored bounties (every target has a name, a story and a unique way to end it — no generic contract board) · Weapon collecting · Crafting · Settlement development · Underground trading · Ancient technology discoveries (each Silence Archive record is a one-off story fragment) · Photography and wildlife documentation.
+
+### Side missions in the Blackwood Valley playable build
+
+| Side mission | Unique mechanic | Resolutions | Permanent consequence |
+|---|---|---|---|
+| The Last Rancher | Follow a hoof-print trail, then herd stolen horses home | Intimidate, buy back, sell them yourself, or fight | Returned: Abe gives the Mercer saddle (horse stamina +40%). Sold: Abe leaves the valley and a Blackwell "For Sale" sign stays at his ranch |
+| The Silent Station | Wolf attack, then a real-time race to fetch medicine | Use your own tonic, or ride to the doctor before the timer runs out | Hollis lives: station handcar fast travel and proof that Blackwell forged your warrant. Hollis dies: the station stays silent |
+| The Bounty Hunter | Slow-motion street duel at the sound of a bell | Talk him down with the telegraph proof, pay him, win (kill or disarm), or lose | Crane becomes a future ally, a rival, dead, or he robs you |
 
 ---
 
@@ -381,7 +396,7 @@ The ending is based on faction relationships, critical decisions, character surv
 |---|---:|
 | Main storyline | 43 |
 | Side-story chains | 10 |
-| Bounty and faction missions | 4 |
+| Unique bounty and faction stories | 4 |
 | Exploration and discoveries | 5 |
 | Hunting, fishing and crafting | 3 |
 | Challenges and collectibles | 3 |
@@ -477,7 +492,7 @@ Game Director · Creative Director · Game Designers · Narrative Team · Gamepl
 |---|---|
 | Excessively large map | Build regions around meaningful gameplay |
 | Weak main story | Use character-driven narrative |
-| Repetitive side missions | Give activities unique outcomes |
+| Repetitive side missions | Not allowed: every side mission is hand-authored, happens once, has its own mechanic and leaves a permanent mark on the world |
 | Unbalanced economy | Test prices and rewards continuously |
 | Complex NPC simulation | Use scalable AI behaviour |
 | Performance problems | Profile early and optimize continuously |

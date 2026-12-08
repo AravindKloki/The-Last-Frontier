@@ -1,0 +1,182 @@
+// Boot, main loop, save/load, discovery, tracking trail, title / pause flow.
+import * as THREE from '../vendor/three.module.min.js';
+import { G, on, emit, clamp } from './util.js';
+import { buildWorld, animateWorld, LOC, PROPS, heightAt, mat } from './world.js';
+import { initEnv, updateEnv, env } from './env.js';
+import { initFx, updateFx } from './fx.js';
+import { initAudio, updateAudio, sfx, setVolume } from './audio.js';
+import { P, initPlayer, initInput, updatePlayer, keys, tap, clearTaps } from './player.js';
+import * as E from './entities.js';
+import { updateQuests, startQuest, setFlag, addItem, journal, runAfter } from './quests.js';
+import { initUI, updateHUD, showMenu, hideMenu, openPanel, closePanel, closeDoc, dialogueKey, subtitle } from './ui.js';
+
+const SAVE = 'tlf_save_v1', SET = 'tlf_settings_v1';
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
+Object.assign(G.settings, { difficulty: 'normal' }, store.get(SET) || {});
+G.after = []; G.entState = {}; G.props = []; G.env = env;
+G.hasSave = () => !!store.get(SAVE);
+
+const loading = document.getElementById('loading'), bar = document.getElementById('lbar');
+const canvas = document.getElementById('c');
+let renderer, scene, camera;
+
+function boot() {
+  const q = G.settings.quality;
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: q !== 'low', powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, q === 'high' ? 2 : q === 'medium' ? 1.5 : 1));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = q !== 'low'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(G.settings.fov, innerWidth / innerHeight, 0.1, 2000);
+  addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+  bar.style.width = '20%';
+  setTimeout(() => {
+    buildWorld(scene, q); bar.style.width = '70%';
+    initEnv(scene, q); initFx(scene); initUI(); initInput(canvas); initPlayer(scene, camera);
+    G.ent = E; E.spawnAll(scene);
+    buildProps(); buildTracks();
+    P.applyStart(null);
+    env.hour = 18.4;
+    bar.style.width = '100%';
+    setTimeout(() => { loading.classList.add('done'); showMenu('title'); G.mode = 'title'; }, 150);
+    requestAnimationFrame(loop);
+  }, 30);
+}
+
+// ---------- static interactables ----------
+function buildProps() {
+  const add = (pos, label, use, can, r) => G.props.push({ pos, label, use, can, r });
+  add(PROPS.footlocker, "Search Daniel's footlocker", () => { setFlag('found_letter'); addItem('letter', 1); journal("Found Daniel's letter in the barn. He told me to talk to Ruth Hale."); }, () => !G.flags.found_letter);
+  add(PROPS.strongbox, "Open Varga's strongbox", () => {
+    if (!E.groupCleared('gulch')) return G.ui.toast('Not with the gang still standing.', 'bad');
+    setFlag('found_manifest'); addItem('manifest', 1); addItem('idcard', 1); journal('The manifest names Daniel: "priority", shipped to Tower 9 in Saint Creek for the ORACLE Restoration Program.');
+  }, () => !G.flags.found_manifest);
+  for (const k of ['billboard', 'relay', 'drone', 'bunker']) add(PROPS['shard_' + k], 'Recover Silence Archive record', () => { setFlag('shard_' + k); G.ui.showDoc('shard_' + k); }, () => !G.flags['shard_' + k]);
+  add(PROPS.stationBoard, 'Take the handcar to Blackwood', () => P.fastTravel('village'), () => G.flags.station_open);
+  add(PROPS.villageRail, 'Take the handcar to Old Pine Station', () => P.fastTravel('station'), () => G.flags.station_open, 3);
+}
+
+// ---------- tracking trail for "The Last Rancher" ----------
+let tracks = [], trackMesh;
+function buildTracks() {
+  const pts = [[PROPS.corral.x, PROPS.corral.z], [-360, -90], [-405, -150], [LOC.rustlers.x + 4, LOC.rustlers.z - 6]];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, az] = pts[i], [bx, bz] = pts[i + 1], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 4);
+    for (let k = 0; k < n; k++) { const t = k / n, side = k % 2 ? 0.35 : -0.35, x = ax + (bx - ax) * t + side, z = az + (bz - az) * t; tracks.push(new THREE.Vector3(x, heightAt(x, z) + 0.05, z)); }
+  }
+  trackMesh = new THREE.InstancedMesh(new THREE.CircleGeometry(0.22, 8), new THREE.MeshBasicMaterial({ color: 0xf2d27a, transparent: true, opacity: 0.85 }), tracks.length);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+  tracks.forEach((p, i) => trackMesh.setMatrixAt(i, m.compose(p, q, new THREE.Vector3(1, 1.4, 1))));
+  trackMesh.visible = false; scene.add(trackMesh);
+  G.nextTrack = () => { let bi = 0, bd = 1e9; tracks.forEach((p, i) => { const d = p.distanceTo(P.pos); if (d < bd) { bd = d; bi = i; } }); return tracks[Math.min(tracks.length - 1, bi + 6)]; };
+}
+
+// ---------- save / load ----------
+function snapshot() {
+  return { v: 1, money: G.money, rep: G.rep, bounty: G.bounty, flags: G.flags, inv: G.inv, journal: G.journal.slice(0, 60), discovered: G.discovered, quests: G.quests, tracked: G.tracked, entState: G.entState, hour: env.hour, timer: G.timer,
+    p: { x: P.pos.x, z: P.pos.z, yaw: P.yaw, hp: Math.max(P.hp, 30), hunger: P.hunger, focus: P.focus, ammo: P.ammo, weapon: P.weapon, mounted: P.mounted, hx: P.horse.pos.x, hz: P.horse.pos.z } };
+}
+function save(manual) {
+  if (G.mode === 'title' || P.dead || G.duel) return;
+  if (store.set(SAVE, snapshot())) { if (manual) G.ui.toast('Game saved'); else flashSave(); }
+  else if (manual) G.ui.toast('Saving is not available in this browser', 'bad');
+}
+function flashSave() { const s = document.getElementById('saveicon'); s.classList.remove('on'); void s.offsetWidth; s.classList.add('on'); }
+function resetState() {
+  Object.assign(G, { money: 15, rep: 0, bounty: 0, wanted: 0, flags: {}, inv: {}, journal: [], discovered: {}, quests: {}, tracked: null, entState: {}, timer: null, duel: null, waypoint: null, timeScale: 1, after: [] });
+  Object.assign(P, { hp: 100, stamina: 100, hunger: 80, focus: 60, dead: false, weapon: 'revolver', ammo: { revolver: { clip: 6, reserve: 24 }, rifle: { clip: 10, reserve: 20 } }, crouch: false, reloadT: 0, focusOn: false });
+  P.horse.stamina = 100;
+}
+function load(data) {
+  resetState();
+  Object.assign(G, { money: data.money, rep: data.rep, bounty: data.bounty, flags: data.flags || {}, inv: data.inv || {}, journal: data.journal || [], discovered: data.discovered || {}, quests: data.quests || {}, tracked: data.tracked, entState: data.entState || {}, timer: data.timer || null });
+  env.hour = data.hour ?? 12;
+  const p = data.p; Object.assign(P, { hp: p.hp, hunger: p.hunger, focus: p.focus, ammo: p.ammo, weapon: p.weapon });
+  P.applyStart({ x: p.x, z: p.z, yaw: p.yaw, mounted: p.mounted, hx: p.hx, hz: p.hz });
+  if (G.flags.mercer_ruined && G.mercerSaleSign) G.mercerSaleSign.visible = true;
+  E.spawnAll(); emit('objective');
+}
+function newGame() {
+  resetState(); env.hour = 16.6; env.wTarget = 'clear'; env.rain = 0; env.fogK = 0; env.cloud = 0;
+  if (G.mercerSaleSign) G.mercerSaleSign.visible = false;
+  P.applyStart(null); E.spawnAll();
+  startQuest('q_home');
+  G.ui.banner('Chapter 1 — The Return', 'Blackwood Valley, 2189. One hundred and seventeen years after the Great Silence.');
+  const lines = ['Elias: Eight years. The valley hasn\'t changed.', 'Elias: I have.', 'Hold W to ride, Shift to gallop. Follow the ◆ on your compass.', 'Press J for your journal and M for the map. Esc pauses.'];
+  lines.forEach((l, i) => setTimeout(() => G.mode === 'play' && subtitle(l, 4.5), 5000 + i * 5000));
+  journal('Came home to Blackwood Valley after eight years. Daniel has not answered a single letter in months.');
+  save();
+}
+
+// ---------- menus & keys ----------
+function play() { hideMenu(); G.mode = 'play'; initAudio(); setVolume(); clearTaps(); try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch {} }
+on('menu', (m) => {
+  if (m === 'new') { newGame(); play(); }
+  if (m === 'continue' || m === 'load') { const d = store.get(SAVE); if (d) { load(d); play(); G.ui.toast('Save loaded'); } }
+  if (m === 'resume') play();
+  if (m === 'save') { G.mode = 'play'; save(true); G.mode = 'menu'; showMenu('pause'); }
+  if (m === 'journal') { hideMenu(); G.mode = 'play'; openPanel('quests'); }
+  if (m === 'map') { hideMenu(); G.mode = 'play'; openPanel('map'); }
+  if (m === 'quit') { save(); G.mode = 'title'; showMenu('title'); }
+});
+on('settings', () => { store.set(SET, G.settings); });
+on('save', () => save());
+addEventListener('keydown', (e) => {
+  if (G.mode === 'dialogue') { e.uiConsumed = true; dialogueKey(e.code); return; }
+  if (G.mode !== 'play') e.uiConsumed = true;
+  if (e.code === 'Escape' || e.code === 'KeyP') {
+    if (G.mode === 'panel') return closePanel();
+    if (G.mode === 'doc') return closeDoc();
+    if (G.mode === 'menu' && G.menuKind === 'pause') return play();
+    if (G.mode === 'menu' && G.menuKind === 'chapter') return play();
+    if (G.mode === 'play') { G.mode = 'menu'; showMenu('pause'); }
+    return;
+  }
+  if (G.mode === 'play' && !P.dead) {
+    if (e.code === 'KeyJ') openPanel('quests');
+    if (e.code === 'KeyM') openPanel('map');
+    if (e.code === 'KeyI') openPanel('inv');
+    if (e.code === 'F5') { e.preventDefault(); save(true); }
+  } else if (G.mode === 'panel' && ['KeyJ', 'KeyM', 'KeyI'].includes(e.code)) closePanel();
+});
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && G.mode === 'play' && !G.duel && !matchMedia('(pointer: coarse)').matches) { /* keep playing; click re-locks */ } });
+
+// ---------- loop ----------
+let last = performance.now(), saveT = 90, discT = 0, combat = false, titleA = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const rdt = Math.min((now - last) / 1000, 0.05); last = now;
+  const dt = rdt * G.timeScale;
+  const live = G.mode === 'play' || G.mode === 'dialogue';
+  if (live) {
+    G.time += dt;
+    updatePlayer(dt, rdt);
+    combat = E.updateEnts(dt);
+    updateQuests(dt);
+    if (G.mode === 'play' && G.after.length && !G.dlg) runAfter();
+    if ((discT -= rdt) <= 0) {
+      discT = 0.5;
+      for (const [k, L] of Object.entries(LOC)) if (!L.hidden && !G.discovered[k] && Math.hypot(L.x - P.pos.x, L.z - P.pos.z) < L.r + 55) { G.discovered[k] = true; G.ui.banner(L.name, 'Discovered'); sfx('ui'); }
+      trackMesh.visible = !!G.flags.tracking;
+      if (!G.quests.q_station && Math.hypot(LOC.station.x - P.pos.x, LOC.station.z - P.pos.z) < 130) startQuest('q_station');
+      if (!G.quests.q_rancher && Math.hypot(LOC.mercer.x - P.pos.x, LOC.mercer.z - P.pos.z) < 40 && !G.flags.abe_hint) { G.flags.abe_hint = true; G.ui.toast('Abe Mercer looks like he needs help.'); }
+    }
+    if ((saveT -= rdt) <= 0 && G.mode === 'play') { saveT = 90; save(); }
+  } else if (G.mode === 'title') {
+    titleA += rdt * 0.03; G.time += rdt;
+    const c = LOC.ranch; camera.position.set(c.x + Math.sin(titleA) * 70, heightAt(c.x, c.z) + 26, c.z + Math.cos(titleA) * 70);
+    camera.lookAt(c.x, heightAt(c.x, c.z) + 4, c.z); G.camYaw = titleA + Math.PI;
+  }
+  if (G.mode !== 'menu' && G.mode !== 'panel' && G.mode !== 'doc') updateEnv(live ? dt : rdt * 0.4);
+  animateWorld(rdt, env.night);
+  updateFx(dt);
+  updateAudio(rdt, { combat, rain: env.rain, speed: P.speed, altitude: P.pos.y, inTown: Math.hypot(P.pos.x, P.pos.z) < 90 });
+  updateHUD(rdt);
+  renderer.render(scene, camera);
+  clearTapsSoft();
+}
+function clearTapsSoft() { tap('KeyE'); tap('KeyF'); tap('Space'); tap('KeyC'); tap('KeyQ'); tap('KeyR'); tap('KeyH'); tap('KeyT'); tap('Digit1'); tap('Digit2'); tap('Digit3'); tap('Tab2'); }
+
+window.__G = G; G.heightAt = heightAt; // handy for debugging in the console
+boot();

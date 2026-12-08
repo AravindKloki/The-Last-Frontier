@@ -21,6 +21,32 @@ Everything after the slice (the other five regions, chapters 2–8, factions, ec
 
 ---
 
+## Status: playable 3D prototype (done)
+
+Unreal Engine can't run in the cloud session this was built in, so the prototype milestone was built as a **3D browser game** in [`web/`](../web/) (Three.js, no install). It plays the GDD's Chapter 1 in a 1.2 km Blackwood Valley and proves the systems before the Unreal build:
+
+| GDD system | In the prototype |
+|---|---|
+| Third-person traversal (§7) | Walk, jog, sprint, crouch, jump, swim; spring-arm camera with collision; over-the-shoulder aim |
+| Horses (§7.1) | Mount/dismount, 4 gaits, gallop stamina, whistle to call, steering by camera, balks at obstacles, saddle upgrade |
+| Combat (§7.2) | Revolver and carbine (hitscan, spread, recoil, reload, headshots, damage falloff), knife melee, Reflex implant slow-motion |
+| Stealth (§7.2) | Sight cones, awareness meters (? → !), crouch and darkness/fog/rain reduce detection, gunshots heard at range, non-lethal takedowns, silent knife kills |
+| Enemy AI | Patrol → suspicious → combat (keep range, strafe, reload) → search; group alerts; morale (wounded gang members flee); leader surrenders |
+| Survival (§7.3) | Health regen limited by hunger, stamina, food and tonics |
+| Hunting (§7.4) | Deer herds that flee, wolf packs that hunt and break when losses mount; skinning, selling |
+| Reputation & law (§7.5) | Town reputation changes prices and greetings; witnessed crimes add bounty and turn the law hostile; break line of sight to escape; pay fines |
+| Dialogue & choices (§4.3, §5) | Cinematic letterboxed conversations, choices gated by money/items/flags, NPCs remember what you did |
+| Quests (§5–6) | Data-driven quest stages; all of Chapter 1 (4 main missions) plus 3 non-repeating side stories with permanent outcomes |
+| World (§11) | Day/night cycle, weather (clear, overcast, rain, fog) that affects AI vision, NPC daily schedules, lit windows at night |
+| World memory (§11.4) | Flags and entity state persist: dead stay dead, Abe's ranch goes up for sale, fast travel unlocks |
+| UI (§14) | Compass with objective/waypoint/locations, on-screen objective marker, journal, map with discovery and waypoints, satchel, shop, document reader, chapter-end choice summary |
+| Save/load | Autosave on progress and every 90 s, manual save, death → load |
+| Audio (§15) | Synthesized guns, hooves, wildlife, wind and rain; a generative guitar score that goes tense in combat and falls silent at times |
+
+Everything content-side (quests, dialogue, NPCs, items, archive records) lives in [`web/src/data.js`](../web/src/data.js), in the same shape Unreal Data Assets would use, so the Unreal build can import it rather than rewrite it.
+
+---
+
 ## Phase 0 — Setup (about 1 week)
 
 | # | Task | Done when |
@@ -92,7 +118,7 @@ Content/LastFrontier/
 | Minimal save/load | Player transform, health, inventory, quest stages, world flags | Quit and reload mid-quest without losing progress |
 
 ### 1E. Prototype test quest — "Homecoming" (grey box)
-A stand-in for Chapter 1, Mission 1:
+A stand-in for Chapter 1, Mission 1 (already playable end-to-end in the web prototype, with all of Chapter 1):
 1. Arrive on horseback at the farm.
 2. Talk to an old neighbour (one dialogue choice: friendly or cold).
 3. Ride to the camp; clear 3 bandits by stealth or by force.
