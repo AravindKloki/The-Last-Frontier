@@ -209,5 +209,5 @@ function clearTapsSoft() { tap('KeyE'); tap('KeyF'); tap('Space'); tap('KeyC'); 
 
 window.__G = G; G.heightAt = heightAt; // handy for debugging in the console
 G.exportVoiceLines = () => import('./voicelines.js').then((m) => m.exportVoiceLines());
-Promise.all([import('./quests.js'), import('./data.js')]).then(([Q, D]) => { G.dbg = { Q, E, P, LOC, PROPS, QD: D.QUESTS, renderer }; });
+Promise.all([import('./quests.js'), import('./data.js')]).then(([Q, D]) => { G.dbg = { Q, E, P, LOC, PROPS, QD: D.QUESTS, renderer, scene, camera }; });
 boot();

@@ -10,16 +10,16 @@ import { lineId, splitSpeaker } from './voice.js';
 
 export function collectLines() {
   const out = new Map();
-  const add = (speaker, en) => {
+  const add = (speaker, en, ta) => {
     if (!en || typeof en !== 'string') return;
     const id = lineId(en); if (out.has(id)) return;
-    out.set(id, { id, speaker: NAMES?.[speaker] || speaker || 'narrator', en, ta: tr(en) });
+    out.set(id, { id, speaker: NAMES?.[speaker] || speaker || 'narrator', en, ta: ta || tr(en) });
   };
   for (const n of Object.values(DIALOGUE)) for (const l of n.lines || []) add(l[0], l[1]);
-  for (const [k, list] of Object.entries(BARKS)) for (const l of list) add(k, l);
+  for (const [k, b] of Object.entries(BARKS)) for (const list of Array.isArray(b) ? [b] : Object.values(b)) for (const l of list) add(k, l);
   for (const [k, fn] of Object.entries(SCENES)) {
     let s = null; try { s = fn(); } catch { continue; }
-    for (const sh of s?.shots || []) if (sh.cap) { const [who, line] = splitSpeaker(sh.cap); add((who || 'narrator').toLowerCase(), line); }
+    for (const sh of s?.shots || []) if (sh.cap) { const [who, line] = splitSpeaker(sh.cap), [, taLine] = splitSpeaker(tr(sh.cap)); add((who || 'narrator').toLowerCase(), line, taLine); }
   }
   return [...out.values()];
 }
