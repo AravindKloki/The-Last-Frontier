@@ -9,6 +9,7 @@ import { speak, splitSpeaker, hush, hasTamilVoice } from './voice.js';
 import { ents, labels as entLabels, hpBars, get } from './entities.js';
 import { sfx, setVolume } from './audio.js';
 import { env, clockText } from './env.js';
+import { toggleFullscreen, fsSupported, fsElement, syncFullscreenButtons } from './fullscreen.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -217,12 +218,12 @@ export function showMenu(kind, extra = {}) {
     <dt>W A S D</dt><dd>Move / ride</dd><dt>Mouse</dt><dd>Look</dd><dt>Shift</dt><dd>Sprint / gallop (hold)</dd><dt>Space</dt><dd>Jump · on horseback: spur to full speed</dd><dt>X</dt><dd>On horseback: pull up hard (the horse rears)</dd><dt>C</dt><dd>Crouch (stealth) · ride slowly</dd><dt>Ctrl</dt><dd>Walk / jog toggle</dd><dt>L</dt><dd>Light / shutter your lantern (night)</dd><dt>V</dt><dd>Swap camera shoulder</dd>
     <dt>Right mouse</dt><dd>Aim</dd><dt>Left mouse</dt><dd>Shoot / knife</dd><dt>R</dt><dd>Reload</dd><dt>1 2 3 / wheel</dt><dd>Knife · revolver · carbine</dd>
     <dt>Q</dt><dd>Reflex implant (slow time)</dd><dt>E</dt><dd>Interact · talk · takedown from behind</dd><dt>F</dt><dd>Mount / dismount</dd><dt>H</dt><dd>Whistle for your horse</dd>
-    <dt>T</dt><dd>Drink tonic</dd><dt>J · M · I</dt><dd>Journal · map · satchel</dd><dt>Esc</dt><dd>Pause</dd></dl><h3>Xbox controller</h3><dl><dt>Left stick</dt><dd>Move / ride (click: sprint · gallop)</dd><dt>Right stick</dt><dd>Look (click: crouch)</dd><dt>LT · RT</dt><dd>Aim · shoot</dd><dt>A</dt><dd>Jump · continue · confirm</dd><dt>B</dt><dd>Crouch · back</dd><dt>X</dt><dd>Interact · talk · takedown</dd><dt>Y</dt><dd>Mount / dismount</dd><dt>LB · RB</dt><dd>Reflex implant · next weapon (tabs in the journal)</dd><dt>D-pad</dt><dd>↑ whistle horse · ↓ reload · ← tonic · → next weapon · picks replies in dialogue</dd><dt>Start · View</dt><dd>Pause · map</dd></dl><p class="dim">Menus, settings, dialogue and cutscenes all work with the pad. Any standard gamepad (PlayStation, 8BitDo…) uses the same layout.</p></div>`;
+    <dt>T</dt><dd>Drink tonic</dd><dt>J · M · I</dt><dd>Journal · map · satchel</dd><dt>Esc</dt><dd>Pause</dd><dt>K · F11</dt><dd>Full screen</dd></dl><h3>Xbox controller</h3><dl><dt>Left stick</dt><dd>Move / ride (click: sprint · gallop)</dd><dt>Right stick</dt><dd>Look (click: crouch)</dd><dt>LT · RT</dt><dd>Aim · shoot</dd><dt>A</dt><dd>Jump · continue · confirm</dd><dt>B</dt><dd>Crouch · back</dd><dt>X</dt><dd>Interact · talk · takedown</dd><dt>Y</dt><dd>Mount / dismount</dd><dt>LB · RB</dt><dd>Reflex implant · next weapon (tabs in the journal)</dd><dt>D-pad</dt><dd>↑ whistle horse · ↓ reload · ← tonic · → next weapon · picks replies in dialogue</dd><dt>Start · View</dt><dd>Pause · map</dd></dl><p class="dim">Menus, settings, dialogue and cutscenes all work with the pad. Any standard gamepad (PlayStation, 8BitDo…) uses the same layout.</p></div>`;
   let h = '';
   if (kind === 'title') h = `<div class="title"><h1>The Last Frontier</h1><p class="tagline">When civilization falls, humanity does not disappear. It changes.</p>
-    <nav>${hasSave ? '<button data-m="continue" class="pri">Continue</button>' : ''}<button data-m="new" class="${hasSave ? '' : 'pri'}">New game</button><button data-m="settings">Settings</button><button data-m="controls">Controls</button></nav>
+    <nav>${hasSave ? '<button data-m="continue" class="pri">Continue</button>' : ''}<button data-m="new" class="${hasSave ? '' : 'pri'}">New game</button><button data-m="settings">Settings</button>${fsSupported() ? `<button data-m="fullscreen" data-fs="text">${fsElement() ? 'Exit full screen' : 'Full screen'}</button>` : ''}<button data-m="controls">Controls</button></nav>
     <p class="fine">Chapter 1 · The Return — playable slice of Blackwood Valley. Best with keyboard & mouse or a controller.</p></div>`;
-  else if (kind === 'pause') h = `<div class="title small"><h1>Paused</h1><p class="tagline">${esc(clockText())} · ${esc(env.weather)} · ${G.money} FC</p><nav><button data-m="resume" class="pri">Resume</button><button data-m="journal">Journal</button><button data-m="map">Map</button><button data-m="save">Save game</button><button data-m="load" ${hasSave ? '' : 'disabled'}>Load last save</button><button data-m="settings">Settings</button><button data-m="controls">Controls</button><button data-m="quit">Quit to title</button></nav></div>`;
+  else if (kind === 'pause') h = `<div class="title small"><h1>Paused</h1><p class="tagline">${esc(clockText())} · ${esc(env.weather)} · ${G.money} FC</p><nav><button data-m="resume" class="pri">Resume</button><button data-m="journal">Journal</button><button data-m="map">Map</button><button data-m="save">Save game</button><button data-m="load" ${hasSave ? '' : 'disabled'}>Load last save</button><button data-m="settings">Settings</button>${fsSupported() ? `<button data-m="fullscreen" data-fs="text">${fsElement() ? 'Exit full screen' : 'Full screen'}</button>` : ''}<button data-m="controls">Controls</button><button data-m="quit">Quit to title</button></nav></div>`;
   else if (kind === 'settings') h = settings + `<nav><button data-m="back" class="pri">Back</button></nav>`;
   else if (kind === 'controls') h = controls + `<nav><button data-m="back" class="pri">Back</button></nav>`;
   else if (kind === 'death') h = `<div class="title small"><h1 class="red">Dead</h1><p class="tagline">The frontier does not forgive. It does let you try again.</p><nav><button data-m="load" class="pri">Load last save</button><button data-m="quit">Quit to title</button></nav></div>`;
@@ -234,6 +235,7 @@ let backTo = 'title';
 function onMenuClick(e) {
   const b = e.target.closest('button[data-m]'); if (!b) return; sfx('ui');
   const m = b.dataset.m;
+  if (m === 'fullscreen') { toggleFullscreen().then(syncFullscreenButtons); return; }
   if (m === 'settings' || m === 'controls') { backTo = G.menuKind; showMenu(m); return; }
   if (m === 'back') return showMenu(backTo);
   emit('menu', m);

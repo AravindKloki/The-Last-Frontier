@@ -6,6 +6,8 @@ import { buildWorld, animateWorld, LOC, PROPS, heightAt, mat } from './world.js'
 import { initEnv, updateEnv, env } from './env.js';
 import { initFx, updateFx } from './fx.js';
 import { initAudio, updateAudio, sfx, setVolume } from './audio.js';
+import { initTouch } from './touch.js';
+import { toggleFullscreen } from './fullscreen.js';
 import { P, initPlayer, initInput, updatePlayer, keys, tap, clearTaps } from './player.js';
 import * as E from './entities.js';
 import { updateQuests, startQuest, setFlag, addItem, journal, runAfter } from './quests.js';
@@ -49,7 +51,7 @@ function boot() {
   bar.style.width = '20%';
   setTimeout(() => {
     buildWorld(scene, q); bar.style.width = '70%';
-    initEnv(scene, q); initFx(scene); initUI(); initInput(canvas); initPlayer(scene, camera);
+    initEnv(scene, q); initFx(scene); initUI(); initInput(canvas); initTouch(); initPlayer(scene, camera);
     G.ent = E; loadCharacters().catch((e) => console.warn('characters', e)); E.spawnAll(scene);
     buildProps(); buildTracks();
     P.applyStart(null);
@@ -158,6 +160,7 @@ addEventListener('keydown', (e) => {
     if (G.mode === 'play') { G.mode = 'menu'; showMenu('pause'); }
     return;
   }
+  if (e.code === 'KeyK') { toggleFullscreen(); return; }
   if (G.mode === 'play' && !P.dead) {
     if (e.code === 'KeyJ') openPanel('quests');
     if (e.code === 'KeyM') openPanel('map');

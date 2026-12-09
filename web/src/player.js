@@ -30,6 +30,9 @@ export function initInput(canvas) {
   addEventListener('wheel', (e) => { wheel += Math.sign(e.deltaY); }, { passive: true });
 }
 function lock(canvas) { if (G.mode === 'play' && document.pointerLockElement !== canvas) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch {} } }
+// virtual input for the on-screen touch controls (touch.js): a move stick, look drags and the fire / aim buttons
+export const stick = { x: 0, y: 0 };
+export const VIN = { look: (dx, dy) => { mdx += dx; mdy += dy; }, fire: (on) => { mouse.l = on; if (on && G.mode === 'play') mouse.lp = true; }, aim: (on) => { mouse.r = on; } };
 export const tap = (c) => { const v = pressed[c]; pressed[c] = false; return v; };
 export function clearTaps() { for (const k in pressed) pressed[k] = false; mouse.lp = false; wheel = 0; }
 let pad = null, padPrev = {};
@@ -236,8 +239,8 @@ export function updatePlayer(dt, rdt) {
   if (pad) { lx += pad.rx * 900 * rdt; ly += pad.ry * 700 * rdt; }
   if (G.mode === 'play' && !P.dead) { G.camYaw -= lx * sens; G.camPitch = clamp(G.camPitch - ly * sens * (G.settings.invert ? -1 : 1), -1.0, 0.75); }
   const play = G.mode === 'play' && !P.dead;
-  const inF = play && !G.duel ? (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) - (pad ? pad.ly : 0) : 0;
-  const inS = play && !G.duel ? (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + (pad ? pad.lx : 0) : 0;
+  const inF = play && !G.duel ? (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) - (pad ? pad.ly : 0) - stick.y : 0;
+  const inS = play && !G.duel ? (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + (pad ? pad.lx : 0) + stick.x : 0;
   const sprint = keys.ShiftLeft || keys.ShiftRight || (pad && pad.ls);
   const aimHeld = play && (mouse.r || (pad && pad.lt)) && !P.swim;
   P.aim = damp(P.aim, aimHeld ? 1 : 0, 14, rdt);
