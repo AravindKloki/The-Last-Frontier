@@ -2,7 +2,7 @@
 // surrender, crime & wanted, herding, and the hit-test used by every bullet in the game.
 import * as THREE from '../vendor/three.module.min.js';
 import { G, clamp, lerp, damp, dampAngle, angDiff, rng } from './util.js';
-import { heightAt, resolve, losClear, LOC, PROPS, WATER_Y } from './world.js';
+import { heightAt, resolve, losClear, LOC, PROPS, WATER_Y, mat } from './world.js';
 import { makeHuman, animHuman, makeHorse, animHorse, makeAnimal, animAnimal } from './models.js';
 import { NPCS, BARKS, WEAPONS } from './data.js';
 import { sfx } from './audio.js';
@@ -15,6 +15,7 @@ const R = rng(99);
 const v3 = (x, z, y) => new THREE.Vector3(x, y ?? heightAt(x, z), z);
 
 function anchor(name) {
+  if (typeof name === 'function') name = name();
   const rc = LOC.ranch, gl = LOC.gulch, rs = LOC.rustlers;
   if (name?.startsWith('home')) return PROPS.homes[+name.slice(4) % PROPS.homes.length].clone();
   const m = {
@@ -23,13 +24,38 @@ function anchor(name) {
     gulch0: v3(gl.x - 22, gl.z + 10), gulch1: v3(gl.x + 20, gl.z + 14), gulch2: v3(gl.x - 3, gl.z + 3), gulch3: v3(gl.x + 4, gl.z - 3), gulch4: v3(gl.x - 14, gl.z - 6),
     rustler0: v3(rs.x + 2, rs.z + 2), rustler1: v3(rs.x - 4, rs.z - 2), rustler2: v3(rs.x + 6, rs.z - 1),
   };
-  return (m[name] || v3(0, 0)).clone();
+  if (m[name]) return m[name].clone();
+  const a2 = ANCHORS2[name]; if (a2) return v3(a2[0], a2[1]);
+  return (PROPS[name] && PROPS[name].isVector3 ? PROPS[name] : v3(0, 0)).clone();
 }
+// Chapter 2+ anchor points (x, z)
+const ANCHORS2 = (() => {
+  const dc = LOC.drycreek, tr = LOC.trestle, hl = LOC.hunters, op = LOC.outpost, dp = LOC.depot, wf = LOC.settle, cy = LOC.canyon;
+  return {
+    bramStart: [wf.x + 2, wf.z - 6], dc0: [dc.x + 2, dc.z - 6], dc1: [dc.x - 8, dc.z + 1], dc2: [dc.x + 8, dc.z + 3], dc3: [dc.x - 2, dc.z + 3],
+    settleGate0: [wf.x - 32, wf.z + 26], settleGate1: [wf.x + 30, wf.z - 8], tomHome: [wf.x - 20, wf.z - 12],
+    sab0: [tr.x - 26, tr.z + 8], sab1: [tr.x + 24, tr.z - 8], sab2: [tr.x - 4, tr.z + 9], sab3: [tr.x + 6, tr.z - 10],
+    sw0: [tr.x + 70, tr.z + 30], sw1: [tr.x + 74, tr.z - 26], sw2: [tr.x + 82, tr.z + 4],
+    hun0: [hl.x + 10, hl.z - 14], hun1: [hl.x - 18, hl.z - 6], hun2: [hl.x + 2, hl.z - 4], hun3: [hl.x + 6, hl.z + 4],
+    amb0: [-392, 246], amb1: [-372, 268], amb2: [-398, 226], amb3: [-300, 230], amb4: [-282, 196], amb5: [-318, 186],
+    og0: [op.x - 20, op.z - 10], og1: [op.x + 2, op.z + 10], og2: [op.x - 8, op.z - 22], og3: [op.x - 36, op.z - 4], og4: [op.x - 36, op.z + 4], og5: [op.x + 10, op.z - 2],
+    qmSpot: [op.x + 10, op.z + 14], or0: [op.x - 60, op.z - 6], or1: [op.x - 62, op.z + 4], or2: [op.x - 66, op.z - 2], or3: [op.x - 58, op.z + 8],
+    courierStart: [430, -150], dg0: [dp.x - 6, dp.z - 10], dg1: [dp.x + 2, dp.z + 2], dg2: [dp.x - 12, dp.z + 2], dg3: [dp.x + 8, dp.z - 14], canyonMouth: [cy.x, cy.z],
+  };
+})();
+export const PATHS = {
+  bram: [[90, -206], [130, -100], [170, -20], [196, 50], [203, 72]],
+  wagon: [[-424, 164], [-405, 200], [-382, 230], [-360, 260], [-310, 210], [-262, 162]],
+};
 function loop(name) {
   const rc = LOC.ranch, gl = LOC.gulch;
   const circ = (c, r, n, o = 0) => Array.from({ length: n }, (_, i) => [c.x + Math.cos(o + (i / n) * 6.283) * r, c.z + Math.sin(o + (i / n) * 6.283) * r]);
   return { ranchLoop: [[rc.x - 22, rc.z - 22], [rc.x + 22, rc.z - 22], [rc.x + 22, rc.z + 22], [rc.x - 22, rc.z + 22]], ranchLoop2: [[rc.x + 20, rc.z + 4], [rc.x - 5, rc.z + 4], [rc.x - 20, rc.z - 6], [rc.x + 5, rc.z - 6]],
-    gulchLoop0: circ(gl, 30, 7), gulchLoop1: circ(gl, 20, 6, 2) }[name];
+    gulchLoop0: circ(gl, 30, 7), gulchLoop1: circ(gl, 20, 6, 2),
+    sabLoop0: [[LOC.trestle.x - 30, LOC.trestle.z + 10], [LOC.trestle.x - 14, LOC.trestle.z + 14]], sabLoop1: [[LOC.trestle.x + 22, LOC.trestle.z - 10], [LOC.trestle.x + 30, LOC.trestle.z + 8]],
+    hunLoop0: circ(LOC.hunters, 22, 6), hunLoop1: circ(LOC.hunters, 30, 7, 3),
+    opLoop0: circ(LOC.outpost, 22, 8), opLoop1: [[LOC.outpost.x - 26, LOC.outpost.z - 26], [LOC.outpost.x + 26, LOC.outpost.z - 26], [LOC.outpost.x + 26, LOC.outpost.z + 26], [LOC.outpost.x - 26, LOC.outpost.z + 26]], opLoop2: circ(LOC.outpost, 12, 5, 1),
+    depotLoop: circ(LOC.depot, 14, 6) }[name];
 }
 
 function tagMeshes(e) { e.model.traverse((o) => { if (o.isMesh) o.userData.ent = e; }); dirtyHits = true; }
@@ -40,15 +66,34 @@ export const get = (id) => ents.find((e) => e.id === id);
 function spawnNPC(def) {
   const st = G.entState[def.id] || {};
   if (st.dead || st.gone) return null;
-  const pos = def.at ? anchor(def.at) : def.patrol ? (Array.isArray(def.patrol) ? v3(def.patrol[0][0], def.patrol[0][1]) : v3(...loop(def.patrol)[0])) : def.sched ? anchor(def.sched[0][2]) : v3(R() * 80 - 40, R() * 10 - 5);
+  const at = typeof def.at === 'function' ? def.at() : def.at;
+  const pos = at ? anchor(at) : def.patrol ? (Array.isArray(def.patrol) ? v3(def.patrol[0][0], def.patrol[0][1]) : v3(...loop(def.patrol)[0])) : def.sched ? anchor(def.sched[0][2]) : v3(R() * 80 - 40, R() * 10 - 5);
   const e = {
     id: def.id, def, kind: 'human', name: def.name, model: makeHuman(def.look), pos, yaw: R() * 6, speed: 0,
     hp: def.hp || 70, maxHp: def.hp || 70, faction: def.faction, group: def.group, alive: true, essential: !!def.essential,
-    hostile: def.faction === 'bandit', state: 'idle', aware: 0, lastSeen: null, lastSeenT: -99, cd: 1 + R() * 2, ammo: 6,
+    hostile: def.hostile ?? def.faction === 'bandit', state: 'idle', aware: 0, lastSeen: null, lastSeenT: -99, cd: 1 + R() * 2, ammo: 6,
     weapon: def.weapon, wpi: 0, wpt: 0, strafe: 1, strafeT: 0, ko: 0, barkCD: 0, fear: 0, stuck: 0, perT: R() * 0.1,
     patrol: def.patrol ? (Array.isArray(def.patrol) ? def.patrol : loop(def.patrol)) : null, aim: 0, draw: 0,
   };
+  if (def.ai === 'rider' || def.ai === 'wagon') makeVehicle(e);
+  if (def.ai === 'path' || def.ai === 'rider' || def.ai === 'wagon') { e.pi = 1; e.glT = 6 + R() * 4; }
+  if (def.hunt) { e.aware = 1; e.state = 'combat'; e.lastSeen = G.player.pos.clone(); e.lastSeenT = G.time; }
+  if (def.ai === 'wagon' || def.ai === 'rider') e.yaw = Math.atan2(PATHSV(def)[1].x - pos.x, PATHSV(def)[1].z - pos.z);
   return addEnt(e);
+}
+const PATHSV = (def) => (def.path === 'canyon' ? PROPS.canyonPath : PATHS[def.path].map(([x, z]) => v3(x, z)));
+// riders and wagon drivers: a container with a horse (and wagon) carrying a seated human
+function makeVehicle(e) {
+  const c = new THREE.Group(), hm = e.model, horse = makeHorse(e.def.ai === 'rider' ? 0x2a2420 : 0x7a5a3a, 0x1a1410);
+  c.add(horse); c.add(hm); e.hm = hm; e.horse = horse; e.model = c;
+  if (e.def.ai === 'wagon') {
+    horse.position.z = 3.4; hm.position.set(0, 1.05, 0.6);
+    const w = new THREE.Group(); c.add(w); const wb = (sx, sy, sz, col, x, y, z, k = 'plank') => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat(col, k)); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = true; w.add(m); return m; };
+    wb(2, 0.3, 4, 0x6a4a2e, 0, 1, -0.6); wb(2, 0.6, 0.1, 0x5a3a22, 0, 1.4, -2.6); wb(0.1, 0.6, 4, 0x5a3a22, -1, 1.4, -0.6); wb(0.1, 0.6, 4, 0x5a3a22, 1, 1.4, -0.6);
+    wb(1.6, 0.9, 1.6, 0x5a4a34, 0, 1.6, -1.4); wb(0.12, 0.12, 2.8, 0x4a3a2a, 0.5, 0.95, 1.9); wb(0.12, 0.12, 2.8, 0x4a3a2a, -0.5, 0.95, 1.9);
+    e.wheels = [];
+    for (const sx of [-1, 1]) for (const sz of [-1.9, 0.7]) { const wh = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.08, 5, 12), mat(0x3a2a1a, 'grain')); wh.position.set(sx * 1.05, 0.55, sz); wh.rotation.y = Math.PI / 2; w.add(wh); e.wheels.push(wh); }
+  } else hm.position.y = 0.92;
 }
 export function spawnAnimal(kind, x, z, group) {
   const e = { id: kind + '_' + Math.floor(R() * 1e9), kind, model: makeAnimal(kind), pos: v3(x, z), home: v3(x, z), yaw: R() * 6, speed: 0, hp: kind === 'wolf' ? 60 : 50, maxHp: 60, alive: true, group, state: 'idle', aware: 0, t: R() * 5, cd: 0, faction: 'wild', hostile: kind === 'wolf' };
@@ -82,7 +127,7 @@ function syncNPCs(force) {
     const ok = (!def.when || cond(def.when)) && (!def.unless || !G.flags[def.unless]);
     const e = get(def.id);
     if (ok && !e) spawnNPC(def);
-    else if (!ok && e && e.alive && !force && def.id === 'crane') removeEnt(e);
+    else if (!ok && e && e.alive && !force && (def.id === 'crane' || def.despawn)) removeEnt(e);
   }
 }
 export function spawnWolves() {
@@ -99,12 +144,19 @@ export function herdHome() {
   if (ok) hs.forEach((h) => (h.state = 'home'));
   return ok;
 }
+// A group is cleared when every member is dead, gone, knocked out, surrendered or leaving. Members that should
+// exist but haven't spawned yet (spawning is polled) keep the group "not cleared".
+const neutral = (e) => !e.alive || e.ko > 0 || e.state === 'surrender' || e.state === 'fled' || e.state === 'leave';
 export function groupCleared(g) {
-  const m = ents.filter((e) => e.group === g);
-  const persisted = NPCS.filter((d) => d.group === g).length;
-  if (!m.length) return persisted > 0 || g === 'stationWolves' ? true : false;
-  return m.every((e) => !e.alive || e.ko > 0 || e.state === 'surrender' || e.state === 'fled' || e.state === 'leave');
+  const defs = NPCS.filter((d) => d.group === g);
+  if (!defs.length) { const m = ents.filter((e) => e.group === g); return m.every(neutral); }
+  return defs.every((d) => {
+    const st = G.entState[d.id]; if (st && (st.dead || st.gone)) return true;
+    const e = get(d.id); if (e) return neutral(e);
+    return !((!d.when || cond(d.when)) && (!d.unless || !G.flags[d.unless]));
+  });
 }
+export function syncNow() { syncNPCs(false); }
 export function setHostile(g) {
   for (const e of ents) if (e.group === g && e.alive) { e.hostile = true; e.aware = 1; e.state = 'combat'; e.lastSeen = G.player.pos.clone(); e.lastSeenT = G.time; }
   if (g === 'ranchGuards') G.flags.fought_blackwell = true;
@@ -150,7 +202,7 @@ export function damageEnt(e, dmg, zone, fromPlayer) {
       if (e.faction === 'neutral' && G.duel) { /* handled by duel */ }
     }
     if (e.def.leader && e.hp > 0 && e.hp < e.maxHp * 0.35 && e.state !== 'surrender') {
-      e.state = 'surrender'; e.hostile = false; setFlag('cole_surrender'); G.ui.toast('Cole Varga throws down his rifle and surrenders.', 'big');
+      e.state = 'surrender'; e.hostile = false; setFlag(e.def.surrender || 'cole_surrender'); G.ui.toast(`${e.name} throws down his gun and surrenders.`, 'big');
     }
   }
   if (e.kind === 'wolf' || e.kind === 'deer') { if (e.kind === 'deer') { e.state = 'flee'; e.t = 7; e.from = G.player.pos.clone(); } else e.state = 'attack'; }
@@ -164,6 +216,10 @@ function die(e, fromPlayer) {
   if (e.kind === 'human') {
     G.entState[e.id] = { dead: true };
     if (e.id === 'cole') { if (!G.flags.cole_executed) setFlag('cole_dead'); setFlag('cole_decided'); }
+    if (e.id === 'wade') { setFlag('wade_dead'); setFlag('wade_decided'); }
+    if (e.id === 'vance2') { setFlag('vance_dead'); G.ui.toast('Vance Lowry is dead. His wagon might still hold something.', 'bad'); }
+    if (e.id === 'courier') { setFlag('courier_done'); setFlag('courier_caught'); G.ui.toast('The courier is down. His satchel holds the depot key.'); }
+    if (e.def.onDeath) setFlag(e.def.onDeath);
     if (fromPlayer && (e.faction === 'town' || e.faction === 'law')) crime('murder', e.pos);
     if (e.hostile || e.def.group) e.loot = { money: 2 + Math.floor(R() * 8), ammo: e.weapon };
     sfx('thud', e.pos);
@@ -210,7 +266,7 @@ const eye = new THREE.Vector3(), head = new THREE.Vector3();
 function perceive(e, dt) {
   const P = G.player; if (P.dead) return false;
   const dx = P.pos.x - e.pos.x, dz = P.pos.z - e.pos.z, d = Math.hypot(dx, dz);
-  const vis = visibility(), range = 58 * vis * (P.crouch ? 0.55 : 1) * (P.mounted ? 1.25 : 1);
+  const vis = visibility() * (G.visMod ? G.visMod(P.pos) : 1), range = 58 * vis * (P.crouch ? 0.55 : 1) * (P.mounted ? 1.25 : 1);
   if (d > range + 4) return false;
   const fwdDot = (Math.sin(e.yaw) * dx + Math.cos(e.yaw) * dz) / (d || 1);
   if (fwdDot < 0.3 && d > 5) return false;
@@ -226,6 +282,12 @@ function perceive(e, dt) {
 const tmp = new THREE.Vector3();
 function npcShoot(e, target, dmg) {
   const P = G.player, d = e.pos.distanceTo(P.pos);
+  const esc = e.group === 'ambush' && get('vance2');
+  if (esc && esc.alive && R() < 0.45 && esc.pos.distanceTo(e.pos) < 70) { // ambushers go for the wagon
+    e.ammo--; e.cd = 1.2 + R(); e.model.userData.rig.muzzle.intensity = 5; sfx('npcshot', e.pos);
+    const to = esc.pos.clone(); to.y += 1.4; G.fx.tracer(tmp.set(e.pos.x, e.pos.y + 1.45, e.pos.z).clone(), to, 0xffe0a0);
+    if (R() < 0.55) damageEnt(esc, 9, 'body', false); return;
+  }
   e.ammo--; e.cd = (e.weapon === 'rifle' ? 1.6 : 1.0) + R() * 1.1;
   const rig = e.model.userData.rig; rig.muzzle.intensity = 5;
   sfx('npcshot', e.pos); noise(e.pos, 60, 'npcshot');
@@ -243,7 +305,9 @@ function npcShoot(e, target, dmg) {
 function updateHuman(e, dt, far) {
   const P = G.player, d = e.pos.distanceTo(P.pos);
   const st = { speed: e.speed, weapon: null, aim: 0, aimPitch: 0, dead: !e.alive, ko: e.ko > 0 };
+  if (e.hm) return updateVehicle(e, dt, d);
   if (!e.alive) { animHuman(e.model, dt, st); return; }
+  if (e.def.ai && e.state !== 'combat' && e.state !== 'surrender' && e.state !== 'leave' && e.state !== 'flee' && !far && e.ko <= 0 && aiMove(e, dt, d)) return;
   if (G.duel && e.id === 'crane') {
     e.model.position.copy(e.pos); e.model.rotation.y = e.yaw;
     animHuman(e.model, dt, { speed: 0, weapon: 'revolver', aim: G.duel.craneAim || 0, draw: G.duel.phase === 'wait' ? 1 : 0, aimPitch: 0 }); return;
@@ -254,8 +318,10 @@ function updateHuman(e, dt, far) {
   const watcher = e.hostile || e.def.guard || e.faction === 'rustler' || (e.faction === 'law' && G.wanted);
   if (watcher && e.state !== 'surrender' && e.state !== 'leave') { sees = perceive(e, dt); if (!sees && e.state !== 'combat') e.aware = Math.max(0, e.aware - dt * 0.12); }
   // guards: trespass on the seized ranch makes them hostile once they fully spot you
-  if (e.def.guard && !e.hostile && e.aware >= 1 && !G.flags.ranch_access && G.mode === 'play') {
-    const rc = LOC.ranch; if (Math.hypot(P.pos.x - rc.x, P.pos.z - rc.z) < 33) { G.ui.toast('Spotted trespassing! Blackwell guards open fire.', 'bad'); setHostile('ranchGuards'); }
+  // guards turn hostile when they fully spot you inside the place they guard
+  const zone = e.def.zone || (e.group === 'ranchGuards' ? ['ranch', 33] : null);
+  if (zone && e.def.guard && !e.hostile && e.aware >= 1 && G.mode === 'play' && !(e.group === 'ranchGuards' && G.flags.ranch_access) && (!zone[2] || cond(zone[2]))) {
+    const L = LOC[zone[0]]; if (Math.hypot(P.pos.x - L.x, P.pos.z - L.z) < zone[1]) { G.ui.toast(e.group === 'ranchGuards' ? 'Spotted trespassing! Blackwell guards open fire.' : `${e.name} spotted you!`, 'bad'); setHostile(e.group); }
   }
   if (e.def.autoTalk && G.mode === 'play' && !P.mounted && d < e.def.autoTalk[2] && cond(e.def.autoTalk[0]) && !e.hostile) { startDialogue(e.def.autoTalk[1], e); }
   if (e.def.autoTalk && G.mode === 'play' && P.mounted && d < e.def.autoTalk[2] && cond(e.def.autoTalk[0]) && !e.hostile) { G.ui.hint(`${e.name} wants a word. Dismount (F).`); }
@@ -322,7 +388,65 @@ function updateHuman(e, dt, far) {
   e.pos.y = heightAt(e.pos.x, e.pos.z);
   e.model.position.copy(e.pos); e.model.rotation.y = e.yaw;
   const aimP = e.state === 'combat' ? Math.atan2(P.pos.y + 1 - e.pos.y - 1.4, d) : 0;
-  animHuman(e.model, dt, { speed: e.speed, weapon: e.state === 'combat' || e.draw ? ws : null, aim: e.aim, aimPitch: aimP, surrender: e.state === 'surrender', injured: e.id === 'hollis' && G.quests.q_station?.state === 'active' && !G.flags.hollis_saved && G.quests.q_station.stage >= 2, draw: e.draw });
+  let lookYaw = null;
+  if (e.state !== 'combat' && d < 7 && !P.dead) lookYaw = angDiff(e.yaw, Math.atan2(P.pos.x - e.pos.x, P.pos.z - e.pos.z));
+  const fl = e.flinch > 0 ? 0.7 : 0; e.flinch = 0;
+  animHuman(e.model, dt, { lookYaw, flinch: fl, speed: e.speed, weapon: e.state === 'combat' || e.draw ? ws : null, aim: e.aim, aimPitch: aimP, surrender: e.state === 'surrender', injured: e.def.pose === 'injured' || (e.id === 'hollis' && G.quests.q_station?.state === 'active' && !G.flags.hollis_saved && G.quests.q_station.stage >= 2), draw: e.draw });
+}
+function finishHuman(e, dt, st) {
+  e.pos.y = heightAt(e.pos.x, e.pos.z); e.model.position.copy(e.pos); e.model.rotation.y = e.yaw;
+  animHuman(e.model, dt, st);
+}
+// Scripted movement: walkers that glance back (tailing), followers, and the rest fall through to normal AI.
+function aiMove(e, dt, d) {
+  const P = G.player, def = e.def;
+  if (def.ai === 'path') {
+    if (!cond(def.pathWhen) || G.flags[def.pathDone]) return false;
+    const path = PATHSV(def), tgt = path[Math.min(e.pi, path.length - 1)];
+    const spotted = G.flags.bram_spotted;
+    e.glT -= dt;
+    if (!spotted && e.glT < 0) { // stop and look back down the trail
+      const back = Math.atan2(path[Math.max(0, e.pi - 1)].x - e.pos.x, path[Math.max(0, e.pi - 1)].z - e.pos.z);
+      e.speed = damp(e.speed, 0, 6, dt); e.yaw = dampAngle(e.yaw, back, 4, dt);
+      if (e.glT < -0.6) perceive(e, dt * 0.9);
+      if (e.glT < -2.4) { e.glT = 8 + R() * 6; e.aware = Math.max(0, e.aware - 0.3); }
+    } else if (moveTo(e, tgt.x, tgt.z, spotted ? 6.2 : 2.6, dt, 2)) { e.pi++; if (e.pi >= path.length) { setFlag(def.pathDone); if (spotted) setHostile(e.group); } }
+    if (!spotted && (e.aware >= 1 || d < 7)) { setFlag('bram_spotted'); G.ui.toast('Bram spotted you — he is running for Dry Creek!', 'bad'); sfx('whistle', e.pos); }
+    finishHuman(e, dt, { speed: e.speed, lookYaw: null });
+    return true;
+  }
+  if (def.ai === 'follow') {
+    if (d > 85) { const b = G.player.yaw + Math.PI; e.pos.set(P.pos.x + Math.sin(b) * 12, 0, P.pos.z + Math.cos(b) * 12); }
+    if (d > 3.2) moveTo(e, P.pos.x, P.pos.z, d > 14 ? (P.mounted ? 8.5 : 6.4) : 3.2, dt, 2.6); else { e.speed = damp(e.speed, 0, 6, dt); face(e, P.pos.x, P.pos.z, dt, 3); }
+    finishHuman(e, dt, { speed: e.speed });
+    return true;
+  }
+  return false;
+}
+function updateVehicle(e, dt, d) {
+  const def = e.def, path = PATHSV(def), rider = def.ai === 'rider';
+  let go = e.alive && (rider ? cond(def.pathWhen) : true) && e.pi < path.length;
+  let spd = rider ? 10 : 4.6;
+  if (!rider && go && d > 45) { spd = 0; if ((e.waitT = (e.waitT || 0) - dt) <= 0) { G.ui.bark(e.name, 'Carter! Stay with the wagon!'); e.waitT = 8; } }
+  if (go) {
+    const t = path[e.pi];
+    if (moveTo(e, t.x, t.z, spd, dt, 3)) {
+      e.pi++;
+      if (!rider && e.pi === 3) setFlag('ambush1');
+      if (!rider && e.pi === 5) setFlag('ambush2');
+      if (e.pi >= path.length) {
+        e.speed = 0;
+        if (rider) { setFlag('courier_done'); setFlag('courier_escaped'); G.ui.toast('The courier reached the depot — the guards are alerted!', 'bad'); setHostile('depot'); removeEnt(e); return; }
+        setFlag('escort_done'); G.ui.toast('The wagon made it to the ranch road.');
+      }
+    }
+  } else e.speed = damp(e.speed, 0, 3, dt);
+  e.pos.y = heightAt(e.pos.x, e.pos.z); e.model.position.copy(e.pos); e.model.rotation.y = e.yaw;
+  const g = e.speed < 0.3 ? 0 : e.speed < 3 ? 1 : e.speed < 6 ? 2 : e.speed < 10 ? 3 : 4;
+  animHorse(e.horse, dt, e.speed, g, {});
+  if (!e.alive && rider) e.hm.position.y = damp(e.hm.position.y, 0, 4, dt);
+  animHuman(e.hm, dt, { mounted: e.alive, gait: g, ridePh: e.horse.userData.rig.phase, dead: !e.alive, speed: 0 });
+  if (e.wheels) for (const w of e.wheels) w.rotation.x += e.speed * dt * 2;
 }
 function updateAnimal(e, dt, far) {
   const P = G.player, d = e.pos.distanceTo(P.pos);
@@ -334,8 +458,11 @@ function updateAnimal(e, dt, far) {
     if (e.state === 'flee') { const f = e.from || P.pos, ax = e.pos.x - f.x, az = e.pos.z - f.z, l = Math.hypot(ax, az) || 1; moveTo(e, e.pos.x + ax / l * 10, e.pos.z + az / l * 10, 13, dt, 0); if (e.t <= 0) e.state = 'idle'; }
     else { if (e.t <= 0) { e.t = 4 + R() * 8; e.wtgt = R() < 0.5 ? null : { x: e.home.x + R() * 30 - 15, z: e.home.z + R() * 30 - 15 }; } if (e.wtgt) { if (moveTo(e, e.wtgt.x, e.wtgt.z, 1.3, dt)) e.wtgt = null; } else e.speed = damp(e.speed, 0, 4, dt); }
   } else if (e.kind === 'wolf') {
-    if (e.state === 'idle' && d < 38 && !P.dead) { e.state = 'attack'; sfx('growl', e.pos); }
-    if (e.state === 'idle') { if (e.t <= 0) { e.t = 5 + R() * 8; e.wtgt = { x: e.home.x + R() * 40 - 20, z: e.home.z + R() * 40 - 20 }; if (env.night > 0.5 && R() < 0.3) sfx('howl', e.pos); } if (e.wtgt && moveTo(e, e.wtgt.x, e.wtgt.z, 1.8, dt)) e.wtgt = null; }
+    if (e.tame && e.state === 'idle') { // collared hounds: pace near the lodge until something sets them off
+      if (e.t <= 0) { e.t = 3 + R() * 5; e.wtgt = { x: e.home.x + R() * 24 - 12, z: e.home.z + R() * 24 - 12 }; }
+      if (e.wtgt && moveTo(e, e.wtgt.x, e.wtgt.z, 1.6, dt)) e.wtgt = null;
+    } else if (e.state === 'idle' && d < 38 && !P.dead) { e.state = 'attack'; sfx('growl', e.pos); }
+    if (e.state === 'idle' && !e.tame) { if (e.t <= 0) { e.t = 5 + R() * 8; e.wtgt = { x: e.home.x + R() * 40 - 20, z: e.home.z + R() * 40 - 20 }; if (env.night > 0.5 && R() < 0.3) sfx('howl', e.pos); } if (e.wtgt && moveTo(e, e.wtgt.x, e.wtgt.z, 1.8, dt)) e.wtgt = null; }
     if (e.state === 'attack') {
       if (P.dead) e.state = 'idle';
       if (d > 2) moveTo(e, P.pos.x, P.pos.z, 10.5, dt, 1.6); else { e.speed = damp(e.speed, 0, 10, dt); face(e, P.pos.x, P.pos.z, dt); }

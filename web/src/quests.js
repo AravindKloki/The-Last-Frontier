@@ -24,7 +24,7 @@ const fill = (t) => t.replace(/\{bounty\}/g, G.bounty);
 
 export function journal(text) { G.journal.unshift({ text, time: clockText() }); }
 export function setFlag(k, v = true) {
-  G.flags[k] = v;
+  G.flags[k] = v; emit('flag', k);
   if (k === 'mercer_ruined' && v) { G.after.push(() => { G.ent.dismiss('abe'); if (G.mercerSaleSign) G.mercerSaleSign.visible = true; }); journal('Abe Mercer left the valley. A Blackwell "For Sale" sign stands at his gate.'); }
   if (k.startsWith('shard_')) {
     const n = Object.keys(G.flags).filter((f) => f.startsWith('shard_') && G.flags[f]).length;
@@ -52,6 +52,10 @@ function doAct([k, ...p]) {
     case 'start': startQuest(p[0]); break;
     case 'complete': completeQuest(p[0]); break;
     case 'note': G.ui.toast(p[0]); break;
+    case 'journal': journal(p[0]); break;
+    case 'sync': G.after.push(() => G.ent.syncNow()); G.ent.syncNow(); break;
+    case 'train': emit('train'); break;
+    case 'count': G.flags[p[0]] = (G.flags[p[0]] || 0) + (p[1] ?? 1); emit('flag', p[0]); break;
     case 'if': if (cond(p[0])) act(p[1]); break;
     case 'hostile': G.ent.setHostile(p[0]); break;
     case 'dismiss': G.after.push(() => G.ent.dismiss(p[0])); break;
@@ -102,7 +106,9 @@ export function completeQuest(id) {
 }
 function objMet(o) {
   const P = G.player;
-  if (o.reach) { const L = LOC[o.reach]; return Math.hypot(P.pos.x - L.x, P.pos.z - L.z) < L.r + 10; }
+  if (o.reach) { const L = LOC[o.reach]; return Math.hypot(P.pos.x - L.x, P.pos.z - L.z) < (o.r ?? L.r + 10); }
+  if (o.far) { const L = LOC[o.far[0]]; return Math.hypot(P.pos.x - L.x, P.pos.z - L.z) > o.far[1]; }
+  if (o.n) return (G.flags[o.n[0]] || 0) >= o.n[1];
   if (o.flag) return !!G.flags[o.flag];
   if (o.clear) return G.ent.groupCleared(o.clear);
   if (o.herd) return G.ent.herdHome();
@@ -113,8 +119,10 @@ let qt = 0;
 export function updateQuests(dt) {
   if (G.timer) {
     G.timer.t -= dt;
+    if (G.timer.id === 'train' && G.timer.t < 95 && !G.flags.sab_wave) { setFlag('sab_wave'); G.ent.syncNow(); G.ui.toast('More saboteurs riding in from the east!', 'bad'); }
     if (G.timer.t <= 0) {
       if (G.timer.id === 'hollis') { setFlag('hollis_dead'); G.ent.kill('hollis', true); G.ui.toast('Hollis Grey has died.', 'big'); sfx('fail'); }
+      if (G.timer.id === 'train') { setFlag('train_coming'); G.ui.toast('The train whistle — it is here!', 'big'); }
       G.timer = null;
     }
   }
@@ -128,7 +136,7 @@ export function updateQuests(dt) {
 export function currentObjective() {
   const id = G.tracked; if (!id || G.quests[id]?.state !== 'active') return null;
   const q = QUESTS[id], st = q.stages[G.quests[id].stage];
-  return st ? { id, title: q.title, kind: q.kind, text: st.text, target: st.target } : null;
+  return st ? { id, title: q.title, kind: q.kind, text: st.text.replace(/\{(\w+)\}/g, (_, k) => G.flags[k] || 0), target: st.target } : null;
 }
 
 // ---------------- dialogue ----------------

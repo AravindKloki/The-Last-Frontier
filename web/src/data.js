@@ -1,3 +1,4 @@
+import { ITEMS2, SHOPS2, DOCS2, NAMES2, NPCS2, QUESTS2, DIALOGUE2, BARKS2 } from './data2.js';
 // All authored content lives here as data: characters, quests, dialogue, items, weapons, archive records.
 // Design rule (GDD section 6, revised): no repeatable or radiant side missions. Every side story is authored
 // once, has its own mechanic, and leaves a permanent mark on the world.
@@ -217,3 +218,9 @@ export const BARKS = {
   town: { good: ['Morning, Mr. Carter.', 'Good to have a Carter back.', 'Heard you are looking for Daniel. Good luck.'], bad: ['Stay away from me.', "Don't want no trouble.", 'Murderer...'], any: ['Fine weather.', 'Blackwell men were in the saloon again.', 'Price of flour is a crime.'] },
   law: { good: ['Evening, Carter.', 'Keep the peace.'], bad: ['Watching you, Carter.', 'Hands where I can see them.'], any: ['Quiet day.'] },
 };
+
+// Chapter 2 content lives in data2.js and joins the same tables.
+Object.assign(ITEMS, ITEMS2); Object.assign(SHOPS, SHOPS2); Object.assign(DOCS, DOCS2); Object.assign(NAMES, NAMES2);
+Object.assign(QUESTS, QUESTS2); Object.assign(DIALOGUE, DIALOGUE2); Object.assign(BARKS, BARKS2); NPCS.push(...NPCS2);
+QUESTS.q_blood.done.push(['start', 'q_c2_sleep']);
+NPCS.find((n) => n.id === 'ross').talk.splice(2, 0, ['q:q_c2_sleep:0', 'ross_ch2']);
