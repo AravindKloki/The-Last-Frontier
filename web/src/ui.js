@@ -8,6 +8,7 @@ import { tr } from './i18n.js';
 import { speak, splitSpeaker, hush, hasTamilVoice } from './voice.js';
 import { ents, labels as entLabels, hpBars, get } from './entities.js';
 import { sfx, setVolume } from './audio.js';
+import { outfits, restyle, HATS } from './characters.js';
 import { env, clockText } from './env.js';
 import { toggleFullscreen, fsSupported, fsElement, syncFullscreenButtons } from './fullscreen.js';
 
@@ -111,7 +112,7 @@ export function closePanel() { el.panel.classList.remove('on'); panelOpen = null
 function openShop(id) { openPanel('shop', id); }
 function renderPanel() {
   const p = panelOpen; if (!p) return;
-  const tabs = p.tab === 'shop' ? [['shop', SHOPS[p.shop].name]] : [['quests', 'Quests'], ['map', 'Map'], ['inv', 'Satchel'], ['journal', 'Journal'], ['archive', 'Archive'], ['char', 'Elias']];
+  const tabs = p.tab === 'tailor' ? [['tailor', 'Tailor & Barber — Red Lantern']] : p.tab === 'shop' ? [['shop', SHOPS[p.shop].name]] : [['quests', 'Quests'], ['map', 'Map'], ['inv', 'Satchel'], ['journal', 'Journal'], ['archive', 'Archive'], ['char', 'Elias']];
   el.ptabs.innerHTML = tabs.map(([k, n]) => `<button data-tab="${k}" class="${p.tab === k ? 'on' : ''}">${esc(n)}</button>`).join('') + '<button data-close class="x">Close (Esc)</button>';
   let h = '';
   if (p.tab === 'quests') {
@@ -132,6 +133,12 @@ function renderPanel() {
     const rep = G.rep >= 30 ? 'Respected' : G.rep >= 10 ? 'Welcome' : G.rep > -10 ? 'Stranger' : G.rep > -30 ? 'Distrusted' : 'Feared';
     h = `<div class="stats"><div><span>Blackwood reputation</span><b>${rep} (${G.rep})</b></div><div><span>Frontier Credits</span><b>${G.money} FC</b></div><div><span>Bounty</span><b>${G.bounty} FC</b></div><div><span>Health</span><b>${Math.round(G.player.hp)}</b></div><div><span>Hunger</span><b>${Math.round(G.player.hunger)}%</b></div><div><span>Reflex implant</span><b>${Math.round(G.player.focus)}%</b></div></div>
       <p class="dim">Reputation changes prices in Blackwood and how townsfolk greet you. Crimes in front of witnesses add a bounty.</p>`;
+  } else if (p.tab === 'tailor') {
+    const L = G.flags.look || {}, cur = L.outfit || 'elias', hat = L.hat || 'brown', cost = price(5);
+    const names = ['Travelling suit', 'Drover', 'Banker', 'Gambler', 'Rancher', 'Preacher', 'Drifter', 'Prospector', 'Lawman', 'Dandy', 'Teamster', 'Undertaker'];
+    h = `<div class="cols"><div><h4>Outfit</h4>${outfits().map((t, i) => `<div class="row">${esc(i ? names[i] || 'Outfit ' + i : 'Travelling suit (yours)')}${t.id === cur ? '<span class="done">Wearing</span>' : `<button data-look="outfit:${t.id}" ${G.money < cost ? 'disabled' : ''}>${cost} FC</button>`}</div>`).join('') || '<p class="dim">Mrs. Pruitt is still unpacking the bolts of cloth. Come back in a moment.</p>'}</div>
+      <div><h4>Hat</h4>${Object.keys(HATS).map((k) => `<div class="row">${k === 'none' ? 'Bare-headed' : esc(k[0].toUpperCase() + k.slice(1)) + ' hat'}${k === hat ? '<span class="done">Wearing</span>' : `<button data-look="hat:${k}" ${G.money < cost ? 'disabled' : ''}>${cost} FC</button>`}</div>`).join('')}</div></div>
+      <p class="dim">Mrs. Pruitt fits, brushes and presses while you wait. Each change costs ${cost} FC. You have ${G.money} FC.</p>`;
   } else if (p.tab === 'shop') {
     const s = SHOPS[p.shop];
     const sell = Object.keys(G.inv).filter((k) => ITEMS[k].sell);
@@ -150,6 +157,7 @@ function onPanelClick(e) {
   if (d.use) { G.player.useItem(d.use); renderPanel(); }
   if (d.doc) showDoc(d.doc);
   if (d.buy) { const it = SHOPS[panelOpen.shop].buy[+d.buy], pr = price(it.price); if (G.money >= pr) { G.money -= pr; sfx('coin'); act(it.a); } renderPanel(); }
+  if (d.look) { const [k, v] = d.look.split(':'), pr = price(5); if (G.money >= pr) { G.money -= pr; G.flags.look = { ...(G.flags.look || {}), [k]: v }; restyle(G.player.model, G.flags.look); sfx('coin'); toast(k === 'hat' ? 'A fresh hat, brushed and blocked.' : 'Fitted and pressed. You look the part.'); } renderPanel(); }
   if (d.sell) { G.money += ITEMS[d.sell].sell; G.inv[d.sell]--; if (!G.inv[d.sell]) delete G.inv[d.sell]; sfx('coin'); renderPanel(); }
 }
 

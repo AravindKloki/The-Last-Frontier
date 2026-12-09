@@ -13,7 +13,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { MeshoptDecoder } from '../vendor/meshopt_decoder.module.js';
 import { G } from './util.js';
-import { LOC, PROPS, heightAt, terrainAt, overlays, WATER_Y, waterMesh } from './world.js';
+import { LOC, PROPS, heightAt, terrainAt, overlays, WATER_Y, waterMesh, mat } from './world.js';
 import { DOCS, SHOPS } from './data.js';
 import { env } from './env.js';
 import { sfx } from './audio.js';
@@ -237,6 +237,19 @@ function eagle() {
   G.props.push({ pos: PROPS.warTable2, label: 'Read the roster on the war table', r: 3, use: () => { G.flags.gathering_read = true; G.after.push(() => G.ui.showDoc('gathering')); } });
 }
 
+// a ragged rock butte: flat top at `top`, flanks that flare down into the mountains below
+function shelf(x, z, top) {
+  const g = new THREE.CylinderGeometry(116, 210, 300, 48, 10, false), p = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i); const r = Math.hypot(v.x, v.z); if (r < 1) continue;
+    const a = Math.atan2(v.z, v.x), side = v.y < 149.9, n = Math.sin(a * 7 + v.y * 0.05) * 0.5 + Math.sin(a * 13 - v.y * 0.11) * 0.3 + Math.sin(a * 29 + v.y * 0.2) * 0.2;
+    const k = side ? 1 + n * 0.07 : 1; v.x *= k; v.z *= k; if (!side) v.y -= 1.5 + Math.abs(n) * 2; p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  const mesh = new THREE.Mesh(g, mat(0x6e6862, 'rock')); mesh.position.set(x, top - 150, z); mesh.receiveShadow = true; scene.add(mesh);
+  return mesh;
+}
+
 // ---------------- Saint Creek Lower Ward ----------------
 function ward() {
   const L = LOC.ward, site = { pos: new THREE.Vector3(L.x, 0, L.z), dist: 460, cull: 900, enterD: 150 };
@@ -247,8 +260,12 @@ function ward() {
   const lamp = pbox(0.25, 0.3, 0.25, 0xffb050, 0.7, 1, 0.7, h); lamp.material = new THREE.MeshBasicMaterial({ color: 0xffb050 });
   site.build = async () => {
     const m = await farFirst(site, 'lowerward', {});
-    const k = 1.45, zb = L.z - 45; // larger and set back up the slope so the tenements read at human scale from the city
-    m.scale.setScalar(k); m.position.set(L.x, terrainAt(L.x, zb) + 3.5 * k + 16, zb); m.rotation.y = 0.35; scene.add(m);
+    // larger, so the tenements read at human scale from the city; its lowest streets sit just above a rock shelf that
+    // stands clear of the ridge in front (the shelf lies past the map edge, so it brings its own ground)
+    let ridge = 0; for (let x = L.x - 120; x <= L.x + 120; x += 20) for (let z = -600; z <= -540; z += 15) ridge = Math.max(ridge, terrainAt(x, z));
+    const H = ridge - 4; // the shelf tucks behind the ridge; the tenements rise above it
+    m.scale.setScalar(1.45); m.position.set(L.x, H, L.z); m.rotation.y = 0.35; scene.add(m);
+    if (!site.shelf) site.shelf = shelf(L.x, L.z, H - 1.4);
     return m;
   };
   site.enter = () => { if (!G.flags.saw_ward) { G.flags.saw_ward = true; G.ui.subtitle("Elias: The Stacks. So that's where Saint Creek keeps the people who build its lights, piled up the mountain like crates.", 6); } };

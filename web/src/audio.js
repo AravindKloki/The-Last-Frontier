@@ -59,6 +59,8 @@ export function sfx(name, pos) {
     case 'neigh': for (let i = 0; i < 6; i++) tone(t + i * 0.07, 0.12, 900 - i * 60, 600 - i * 50, 0.08 * v, 'sawtooth'); break;
     case 'howl': tone(t, 2.2, 380, 620, 0.12 * v, 'sine'); tone(t + 1.2, 1.4, 640, 420, 0.08 * v, 'sine'); break;
     case 'growl': noiseHit(t, 0.5, 200, 0.4 * v, 'lowpass', a.pan); break;
+    case 'eat': for (let i = 0; i < 3; i++) noiseHit(t + i * 0.17, 0.07, 900 + i * 150, 0.16, 'bandpass', 0); break; // three chews
+    case 'drink': for (let i = 0; i < 3; i++) tone(t + i * 0.2, 0.12, 300 + i * 40, 180, 0.12, 'sine'); break;      // gulps
     case 'coin': tone(t, 0.08, 1800, 1800, 0.15, 'square'); tone(t + 0.08, 0.2, 2700, 2700, 0.13, 'square'); break;
     case 'quest': [523, 659, 784].forEach((f, i) => tone(t + i * 0.12, 0.6, f, f, 0.12, 'triangle')); break;
     case 'fail': [392, 330, 262].forEach((f, i) => tone(t + i * 0.15, 0.6, f, f, 0.12, 'triangle')); break;

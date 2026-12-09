@@ -141,10 +141,15 @@ export function animHuman(root, dt, s) {
   if (s.mounted) { la = ra = -0.36; le = re = -1.2; lz = 0.24; rz = -0.24; } // both fists together over the withers, holding the reins
   if (s.draw) { ra = -0.2; re = -0.9; }
   if (s.aim > 0.01) {
-    const p = -Math.PI / 2 - (s.aimPitch || 0);
-    ra = lerp(ra, p, s.aim); re = lerp(re, 0, s.aim); rz = lerp(rz, -0.05, s.aim);
-    if (s.weapon === 'rifle') { la = lerp(la, p + 0.25, s.aim); le = lerp(le, -0.6, s.aim); lz = lerp(lz, -0.55, s.aim); }
-    else { la = lerp(la, p + 0.35, s.aim * 0.6); le = lerp(le, -0.5, s.aim * 0.6); lz = lerp(lz, -0.35, s.aim * 0.6); } // two-handed grip
+    // left arm: positive z swings it in across the body; right arm: negative z swings it in
+    const pt = s.aimPitch || 0, p = -Math.PI / 2 - pt;
+    if (s.weapon === 'rifle') { // stock in the right shoulder, right elbow out, left hand forward under the barrel
+      ra = lerp(ra, -0.72 - pt * 0.6, s.aim); re = lerp(re, -1.32 - pt * 0.4, s.aim); rz = lerp(rz, 0.22, s.aim);
+      la = lerp(la, -1.3 - pt, s.aim); le = lerp(le, -0.28, s.aim); lz = lerp(lz, 0.5, s.aim);
+    } else { // revolver: right arm straight to the target, left hand cupping the grip
+      ra = lerp(ra, p, s.aim); re = lerp(re, 0, s.aim); rz = lerp(rz, -0.14, s.aim);
+      la = lerp(la, p + 0.12, s.aim * 0.85); le = lerp(le, -0.38, s.aim * 0.85); lz = lerp(lz, 0.55, s.aim * 0.85);
+    }
   }
   if (s.reload > 0) { const k = Math.sin(clamp(s.reload, 0, 1) * Math.PI); ra = lerp(ra, -0.9, k); re = lerp(re, -0.9, k); la = lerp(la, -0.8, k); le = lerp(le, -1.3, k); lz = lerp(lz, -0.3, k); }
   if (s.melee > 0) { const k = Math.sin(s.melee * Math.PI); ra = -1.4 - k * 1.2; re = -0.3; rz = -k * 0.6; }
@@ -169,6 +174,10 @@ export function animHuman(root, dt, s) {
   r.L.sh.rotation.set(damp(r.L.sh.rotation.x, la, ak, dt), 0, damp(r.L.sh.rotation.z, lz, 14, dt));
   r.R.sh.rotation.set(damp(r.R.sh.rotation.x, ra, ak + 4, dt), 0, damp(r.R.sh.rotation.z, rz, 14, dt));
   r.L.el.rotation.x = damp(r.L.el.rotation.x, le, 14, dt); r.R.el.rotation.x = damp(r.R.el.rotation.x, re, 18, dt);
+  // weapons stay level in the hand: cancel the arm's pitch so the barrel points where the character looks (and
+  // follows the aim up and down), instead of swinging skyward when the arm comes up
+  const armP = r.R.sh.rotation.x + r.R.el.rotation.x, gp = -armP - (s.aim > 0.2 ? (s.aimPitch || 0) * Math.min(1, s.aim) : 0);
+  r.gun.rotation.x = gp; r.rifle.rotation.x = gp - 0.15 * Math.min(1, s.aim || 0); // (the rifle's shouldered elbow tips the barrel down a touch) r.rifle.rotation.y = s.weapon === 'rifle' ? -0.18 * (s.aim || 0) : 0;
   // head: aim pitch, idle glances, and look-at toward a point of interest
   if (s.lookYaw != null) r.lookTgt = clamp(s.lookYaw, -1.1, 1.1);
   else if ((r.lookT -= dt) <= 0) { r.lookT = 2 + Math.random() * 4; r.lookTgt = sp < 0.3 && !s.aim ? (Math.random() - 0.5) * 1.1 : 0; }

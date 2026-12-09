@@ -12,6 +12,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { MeshoptDecoder } from '../vendor/meshopt_decoder.module.js';
 import { makeHuman } from './models.js';
+import { mat } from './world.js';
 
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const H = 1.8, GET = ['getX', 'getY', 'getZ', 'getW'];
@@ -128,7 +129,25 @@ export function dress(root, key, sexHint, typeId) {
   for (const { g, mat } of T.geos) {
     const m = new THREE.SkinnedMesh(g, mat); m.castShadow = true; m.receiveShadow = true;
     m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.6);
-    root.add(m); m.bind(skel, new THREE.Matrix4());
+    root.add(m); m.bind(skel, new THREE.Matrix4()); (root.userData.skins ||= []).push(m);
   }
   root.userData.dressed = T.id;
+}
+
+// ---- the saloon tailor & barber: Elias can change into another suit (each pack character's clothes) and hat ----
+export const HATS = { brown: 0x4a3626, black: 0x1e1a17, grey: 0x6a6660, cream: 0xcdbf9e, oxblood: 0x5e2420, none: null };
+export function outfits() { return [CHAR.types.find((t) => t.id === 'elias'), ...CHAR.male.slice(0, 11)].filter(Boolean); }
+export function restyle(root, look = {}) {
+  const r = root?.userData.rig; if (!r) return;
+  if (!CHAR.ready) { CHAR.pending.add(() => restyle(root, look)); return; }
+  const want = outfits().some((t) => t.id === look.outfit) ? look.outfit : 'elias';
+  if (root.userData.dressed !== want) {
+    for (const m of root.userData.skins || []) root.remove(m);
+    root.userData.skins = []; root.userData.dressed = null;
+    dress(root, 'Elias Carter', 'm', want);
+    root.traverse((o) => { if (o.isMesh) o.userData.player = true; });
+  }
+  const hc = look.hat in HATS ? HATS[look.hat] : HATS.brown;
+  r.hat.visible = hc !== null;
+  if (hc !== null) r.hat.children.slice(0, 2).forEach((c) => { if (c.isMesh) c.material = mat(hc, 'grain', true); });
 }

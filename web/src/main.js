@@ -24,7 +24,7 @@ import { initStory, updateStory, syncStory } from './story.js';
 import './life.js';
 import './script.js';
 import { initCutscenes, updateCutscene, playCutscene } from './cutscene.js';
-import { loadCharacters } from './characters.js';
+import { loadCharacters, restyle } from './characters.js';
 import { initUI, updateHUD, showMenu, hideMenu, openPanel, closePanel, closeDoc, dialogueKey, subtitle } from './ui.js';
 
 const SAVE = 'tlf_save_v1', SET = 'tlf_settings_v1';
@@ -77,6 +77,14 @@ function buildProps() {
     setFlag('found_manifest'); addItem('manifest', 1); addItem('idcard', 1); journal('The manifest names Daniel: "priority", shipped to Tower 9 in Saint Creek for the ORACLE Restoration Program.');
   }, () => !G.flags.found_manifest);
   for (const k of ['billboard', 'relay', 'drone', 'bunker']) add(PROPS['shard_' + k], 'Recover Silence Archive record', () => { setFlag('shard_' + k); G.ui.showDoc('shard_' + k); }, () => !G.flags['shard_' + k]);
+  // the Red Lantern: bar, a hot meal at a table, and the tailor & barber's corner
+  add(PROPS.saloonBar, 'Order at the bar', () => G.ui.openShop('saloon'), null, 2.2);
+  add(PROPS.saloonMeal, 'Sit down for a hot meal (5 FC)', () => {
+    if (G.money < 5) return G.ui.toast('Five credits for the plate, friend.', 'bad');
+    G.money -= 5; P.hunger = 100; P.hp = Math.min(P.maxHp || 100, P.hp + 30); P.stamina = 100; sfx('eat'); sfx('coin');
+    subtitle('Silas: Beans, cornbread and a slab of beef. Eat up, Carter.', 4); G.ui.toast('Ate a hot meal: hunger and health restored');
+  }, null, 2.2);
+  add(PROPS.tailor, 'Visit the tailor & barber', () => openPanel('tailor'), null, 2.2);
   add(PROPS.stationBoard, 'Take the handcar to Blackwood', () => P.fastTravel('village'), () => G.flags.station_open);
   add(PROPS.villageRail, 'Take the handcar to Old Pine Station', () => P.fastTravel('station'), () => G.flags.station_open, 3);
   initChapter2(); initStory(); initCutscenes();
@@ -125,6 +133,7 @@ function load(data) {
   if (G.flags.mercer_ruined && G.mercerSaleSign) G.mercerSaleSign.visible = true;
   E.spawnAll(); syncWorld(); syncStory(); emit('objective');
   if (G.quests.q_blood?.state === 'done' && !G.quests.q_c2_sleep) startQuest('q_c2_sleep'); // saves from before Chapter 2 existed
+  restyle(P.model, G.flags.look || {});
 }
 function tutorial() {
   G.ui.banner('Chapter 1 — The Return', 'Blackwood Valley, 2189. One hundred and seventeen years after the Great Silence.');
@@ -135,6 +144,7 @@ function newGame() {
   resetState(); env.hour = 16.6; env.wTarget = 'clear'; env.rain = 0; env.fogK = 0; env.cloud = 0;
   if (G.mercerSaleSign) G.mercerSaleSign.visible = false;
   P.applyStart(null); E.spawnAll(); syncWorld();
+  restyle(P.model, {});
   startQuest('q_home');
   journal('Came home to Blackwood Valley after eight years. Daniel has not answered a single letter in months.');
   save();

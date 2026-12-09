@@ -14,6 +14,7 @@ import { sfx } from './audio.js';
 import { setFlag } from './quests.js';
 import { env } from './env.js';
 import { addTA } from './i18n.js';
+import { triplanar } from './tex.js';
 
 const F = () => G.flags;
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
@@ -228,8 +229,24 @@ function palaceEgg() {
   E.onLoad = (gl) => {
     const m = gl.scene;
     // the source is a whole snowy mountain diorama: keep the palace, its yard and the falling snow; drop the mountain and base plate
-    const drop = []; m.traverse((o) => { if (o.isMesh && /_(SNOW|GRAY|flat)_0$/.test(o.name)) drop.push(o); }); drop.forEach((o) => o.parent.remove(o));
-    prep(m, { envK: 0.5 }); m.scale.setScalar(1.6);
+    const drop = []; m.traverse((o) => { if (o.isMesh && (/_(SNOW|GRAY|flat)_0$/.test(o.name) || /PROVODA|pnl_on/.test(o.name))) drop.push(o); }); drop.forEach((o) => o.parent.remove(o)); // (the wires ran to the trimmed mountain)
+    prep(m, { envK: 0.18 }); m.scale.setScalar(1.6);
+    // the diorama is flat palette colour: sample the palette crisply and carve wood grain / stone into it
+    const done = new Set();
+    const flatK = (o) => { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox, sx = b.max.x - b.min.x, sy = b.max.y - b.min.y, sz = b.max.z - b.min.z; return Math.min(sx, sy, sz) / Math.max(sx, sy, sz); };
+    const flake = new THREE.MeshBasicMaterial({ color: 0xf4f8ff, transparent: true, opacity: 0.85, depthWrite: false });
+    m.traverse((o) => { if (!o.isMesh) return;
+      if (/snejinka/i.test(o.name)) { o.material = flake; o.castShadow = false; return; } // falling snow: white, unlit
+      if (flatK(o) < 0.3) o.material = [].concat(o.material).map((x) => x.clone()).at(0); // ground pieces keep a plain copy
+    });
+    m.traverse((o) => { if (!o.isMesh || o.material === flake || flatK(o) < 0.3 || /kust/i.test(o.name)) return; for (const mm of [].concat(o.material)) {
+      if (done.has(mm) || !mm.isMeshStandardMaterial) continue; done.add(mm);
+      if (mm.map) { mm.map.magFilter = mm.map.minFilter = THREE.NearestFilter; mm.map.generateMipmaps = false; mm.map.needsUpdate = true; }
+      if (/glass|pnl_on|LIGHT/i.test(mm.name + o.name)) continue;
+      mm.roughness = Math.max(mm.roughness, 0.82); mm.metalness = 0;
+      const stone = /FUNDAMENT|GRAY|flat/i.test(o.name);
+      triplanar(mm, stone ? 'rock' : 'plank', { scale: stone ? 3 : 1.4, k: stone ? 0.5 : 0.7 }); mm.needsUpdate = true;
+    } });
     const root = new THREE.Group(); root.add(m); root.position.set(L.x, heightAt(L.x, L.z) + 1.8, L.z); root.rotation.y = Math.PI * 0.85; scene.add(root);
     m.traverse((o) => { if (o.isMesh) for (const mm of [].concat(o.material)) if (/LIGHT|YELLOW|pnl_on|screen|RED|glass/i.test(mm.name + o.name)) { mm.emissive = mm.color ? mm.color.clone() : new THREE.Color(0xffd080); E.glow.push(mm); } });
     root.updateMatrixWorld(true);

@@ -50,7 +50,7 @@ export const LOC = {
   fortress: { name: 'The Forgotten Fortress', x: -400, z: 446, r: 96, kind: 'fort', flatH: 48 }, // raised on its own mesa, not sunk in a bowl
   eagle: { name: "Eagle's Rest", x: -480, z: -96, r: 15, kind: 'camp' }, // the Gathering's camp on a ledge facing the crag village
   eagleLift: { name: 'Eagle Lift', x: -398, z: -96, r: 6, hidden: true, noFlat: true },
-  ward: { name: 'The Stacks', x: -310, z: -612, r: 64, hidden: true }, // tenements on the mountainside above Saint Creek, seen from the city
+  ward: { name: 'The Stacks', x: -310, z: -657, r: 112, hidden: true, noFlat: true }, // tenements on a rock shelf beyond the map edge, above Saint Creek (landmarks.js builds the shelf)
   // hidden places for the easter eggs (flattened, never announced)
   garage: { name: 'Old Highway Garage', x: -402, z: 30, r: 14, hidden: true },
   terem: { name: 'The Snow Palace', x: -36, z: 392, r: 24, hidden: true },
@@ -271,7 +271,12 @@ function furnish(o, inner, w, d, h) {
   const t = 0.25, iw = w - 2 * t, id = d - 2 * t, bz = -d / 2 + t, kind = o.id || (o.sign ? 'shop' : 'home');
   const table = (x, z) => { box(1.4, 0.08, 0.9, FURN.wood, x, 0.98, z, inner); for (const a of [-1, 1]) for (const b of [-1, 1]) box(0.08, 0.76, 0.08, FURN.dark, x + a * 0.6, 0.58, z + b * 0.36, inner); for (const a of [-1, 1]) box(0.42, 0.06, 0.42, FURN.wood, x + a * 1.05, 0.68, z, inner); };
   const shelf = (x, z, wd) => { box(wd, 2.2, 0.4, FURN.dark, x, 1.3, z, inner); for (let i = 0; i < 3; i++) for (let j = 0; j < Math.floor(wd / 0.5); j++) box(0.3, 0.32, 0.26, [0x8a6a3a, 0x6a7a4a, 0x9a4a3a, 0x7a6a5a][(i + j) % 4], x - wd / 2 + 0.35 + j * 0.5, 0.75 + i * 0.66, z + 0.04, inner); };
+  // details every room shares: a rug, framed pictures, a corner of barrels and crates
+  box(iw * 0.42, 0.02, id * 0.32, [0x7a3a2a, 0x3a4a6a, 0x5a4a2a][(w * 7 + d) % 3], 0, 0.27, id * 0.12, inner, 'cloth');
+  for (const s of [-1, 1]) { box(0.7, 0.55, 0.04, 0x3a2a1a, s * iw * 0.28, 2.1, bz + 0.03, inner); box(0.56, 0.42, 0.02, [0x8a7a5a, 0x5a6a6a][(s + 1) / 2], s * iw * 0.28, 2.1, bz + 0.06, inner, 'cloth'); }
+  { const cx = -iw / 2 + 0.5, cz = id / 2 - 0.9; const b = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.9, 10), mat(0x6a4a2a, 'plank')); b.position.set(cx, 0.72, cz); inner.add(b); box(0.6, 0.55, 0.6, 0x7a5a3a, cx + 0.05, 0.55, cz - 0.75, inner, 'plank'); }
   if (kind === 'church') {
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { box(0.06, 0.25, 0.06, 0xf0e6c8, s * 0.5 + i * 0.05 * s, 1.5, bz + 1.4, inner); }
     for (let r = 0; r < 5; r++) for (const s of [-1, 1]) { const z = bz + 4 + r * 1.7; box(iw * 0.36, 0.08, 0.5, FURN.wood, s * iw * 0.24, 0.7, z, inner); box(iw * 0.36, 0.7, 0.08, FURN.wood, s * iw * 0.24, 0.95, z - 0.25, inner); }
     box(1.6, 1.1, 0.8, FURN.linen, 0, 0.8, bz + 1.4, inner); box(0.08, 1.2, 0.08, 0xc9a550, 0, 1.9, bz + 1.4, inner); box(0.6, 0.08, 0.08, 0xc9a550, 0, 2.2, bz + 1.4, inner);
     return;
@@ -280,6 +285,12 @@ function furnish(o, inner, w, d, h) {
     box(iw * 0.7, 1.15, 0.7, FURN.dark, -iw * 0.1, 0.8, bz + 1.6, inner); box(iw * 0.7 + 0.2, 0.08, 0.85, FURN.wood, -iw * 0.1, 1.42, bz + 1.6, inner);
     shelf(-iw * 0.1, bz + 0.3, iw * 0.6); colLocal(inner.parent, -iw * 0.1, bz + 1.6, iw * 0.7, 0.7, 1.2);
     table(-iw * 0.25, 1); table(iw * 0.25, 1.6); table(iw * 0.3, -1.2); box(1.6, 1.2, 0.5, 0x1e1612, iw / 2 - 1.2, 0.85, bz + 0.5, inner); // piano
+    for (let i = 0; i < 5; i++) { const x = -iw * 0.1 - iw * 0.3 + i * iw * 0.15; box(0.38, 0.06, 0.38, FURN.cloth, x, 0.95, bz + 2.45, inner); box(0.06, 0.68, 0.06, FURN.dark, x, 0.6, bz + 2.45, inner); } // bar stools
+    for (let i = 0; i < 9; i++) { const g = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.28, 6), mat([0x3a5a2a, 0x6a3a1a, 0x2a2a3a][i % 3], 'metal')); g.position.set(-iw * 0.35 + i * 0.32, 1.6, bz + 1.6); inner.add(g); } // bottles on the bar
+    // the tailor & barber's corner: a tall mirror, a barber's chair and a rack of hats
+    box(0.06, 1.9, 1.0, 0x3a2a1a, iw / 2 - 0.06, 1.3, id / 2 - 1.6, inner); box(0.03, 1.7, 0.84, 0xb8c4c8, iw / 2 - 0.1, 1.3, id / 2 - 1.6, inner, 'metal');
+    box(0.7, 0.12, 0.7, 0x7a1e1a, iw / 2 - 1.1, 0.72, id / 2 - 1.6, inner, 'cloth'); box(0.12, 0.8, 0.7, 0x7a1e1a, iw / 2 - 0.8, 1.15, id / 2 - 1.6, inner, 'cloth'); box(0.2, 0.5, 0.2, 0x8a8a8a, iw / 2 - 1.1, 0.4, id / 2 - 1.6, inner, 'metal');
+    box(0.06, 1.8, 0.06, FURN.dark, iw / 2 - 0.5, 1.15, id / 2 - 0.6, inner); for (const [k, c] of [[0, 0x1e1a17], [1, 0xcdbf9e], [2, 0x5e2420]]) { const h = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 12), mat(c)); h.position.set(iw / 2 - 0.5 + (k - 1) * 0.22, 1.5 + k * 0.18, id / 2 - 0.6); inner.add(h); }
     return;
   }
   if (kind === 'home' || /^house/.test(kind) || kind === 'hotel') {
@@ -291,7 +302,14 @@ function furnish(o, inner, w, d, h) {
   box(iw * 0.6, 1.05, 0.6, FURN.dark, 0, 0.75, bz + 1.7, inner); box(iw * 0.6 + 0.2, 0.08, 0.75, FURN.wood, 0, 1.32, bz + 1.7, inner);
   colLocal(inner.parent, 0, bz + 1.7, iw * 0.6, 0.6, 1.2);
   shelf(0, bz + 0.3, iw * 0.8);
-  if (kind === 'sheriff') { box(2.4, 2.4, 0.08, 0x2a2a2c, iw / 2 - 1.3, 1.45, id * 0.1, inner, 'metal'); for (let i = 0; i < 6; i++) box(0.05, 2.4, 0.05, 0x2a2a2c, iw / 2 - 2.4 + i * 0.4, 1.45, id * 0.1 + 1.2, inner, 'metal'); }
+  if (kind === 'store') { for (let i = 0; i < 4; i++) box(0.5, 0.7, 0.4, 0xc8b48a, iw / 2 - 0.5, 0.6, -id * 0.1 + i * 0.6, inner, 'cloth'); for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.85, 10), mat(0x6a4a2a, 'plank')); b.position.set(-iw / 2 + 0.5, 0.7, -id * 0.15 + i * 0.75); inner.add(b); } }
+  if (kind === 'doctor') { box(0.9, 0.5, 2, 0xd8d4c8, iw / 2 - 0.7, 0.55, id * 0.15, inner, 'cloth'); box(0.6, 1.6, 0.4, 0xe0e0d8, -iw / 2 + 0.5, 1.05, id * 0.05, inner); for (let i = 0; i < 4; i++) box(0.08, 0.2, 0.08, [0x6a8a5a, 0x8a3a2a][i % 2], -iw / 2 + 0.45, 1.95, id * 0.05 - 0.15 + i * 0.1, inner, 'metal'); }
+  if (kind === 'farrier') { box(0.5, 0.5, 0.3, 0x2a2a2c, iw * 0.2, 0.85, id * 0.1, inner, 'metal'); box(0.3, 0.6, 0.3, 0x4a3a2a, iw * 0.2, 0.55, id * 0.1, inner); box(1.4, 0.9, 1, 0x3a3634, -iw / 2 + 1, 0.7, id * 0.1, inner, 'rock'); }
+  if (kind === 'hotel') { box(0.05, 0.9, 1.4, 0x3a2a1a, iw / 2 - 0.05, 1.8, 0, inner); for (let i = 0; i < 8; i++) box(0.04, 0.08, 0.04, 0xc9a550, iw / 2 - 0.1, 1.55 + (i % 2) * 0.3, -0.5 + (i >> 1) * 0.3, inner, 'metal'); }
+  if (kind === 'sheriff') {
+    for (const [i, t] of ['WANTED', 'REWARD', 'WANTED'].entries()) { const pm = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.7), new THREE.MeshLambertMaterial({ map: signTex(t, '#d8c8a0', '#3a2a1a') })); pm.position.set(-iw / 2 + 0.03, 1.7, -0.8 + i * 0.7); pm.rotation.y = Math.PI / 2; inner.add(pm); }
+    box(1.5, 0.08, 0.8, FURN.wood, -iw * 0.15, 0.98, id * 0.2, inner); box(1.4, 0.7, 0.05, FURN.dark, -iw * 0.15, 0.6, id * 0.2 - 0.35, inner); // desk
+    box(2.4, 2.4, 0.08, 0x2a2a2c, iw / 2 - 1.3, 1.45, id * 0.1, inner, 'metal'); for (let i = 0; i < 6; i++) box(0.05, 2.4, 0.05, 0x2a2a2c, iw / 2 - 2.4 + i * 0.4, 1.45, id * 0.1 + 1.2, inner, 'metal'); }
   else table(-iw * 0.2, id * 0.15);
 }
 export function building(scene, o) {
@@ -546,6 +564,10 @@ export function buildWorld(scene, quality) {
   PROPS.homes = [B.house1, B.house2, B.house3, B.house4, B.hotel].map((h) => toWorld(h, 0, 0, h.userData.front + 1.5));
   PROPS.saloon = toWorld(B.saloon, 0, 0, B.saloon.userData.front + 3);
   PROPS.sheriff = toWorld(B.sheriff, 0, 0, B.sheriff.userData.front + 2.6);
+  { const iw = 14 - 0.5, bz = -11 / 2 + 0.25, id = 11 - 0.5; // inside the Red Lantern (w 14, d 11)
+    PROPS.saloonBar = toWorld(B.saloon, -iw * 0.1, 0, bz + 2.8); PROPS.saloonKeep = toWorld(B.saloon, -iw * 0.1, 0, bz + 0.95);
+    PROPS.saloonMeal = toWorld(B.saloon, -iw * 0.25, 0, 1.9); PROPS.tailor = toWorld(B.saloon, iw / 2 - 1.6, 0, id / 2 - 2.6); PROPS.tailorStand = toWorld(B.saloon, iw / 2 - 2.4, 0, id / 2 - 0.9);
+    for (const k of ['saloonBar', 'saloonKeep', 'saloonMeal', 'tailor', 'tailorStand']) PROPS[k].y = heightAt(PROPS[k].x, PROPS[k].z); }
 
   // ---- Carter Ranch (seized) ----
   const rc = LOC.ranch;

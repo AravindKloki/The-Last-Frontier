@@ -85,7 +85,15 @@ function damage(n, from) {
   if (P.hp <= 0) { P.hp = 0; die(); }
 }
 function die() { P.dead = true; P.mounted = false; G.timeScale = 1; P.focusOn = false; sfx('fail'); setTimeout(() => G.ui.death(), 1200); }
-function eat(id) { const it = ITEMS[id]; if (!G.inv[id]) return; addItem(id, -1); P.hunger = clamp(P.hunger + it.food, 0, 100); G.ui.toast(`Ate ${it.name}`); }
+function eat(id) {
+  const it = ITEMS[id]; if (!G.inv[id]) return; addItem(id, -1);
+  P.hunger = clamp(P.hunger + it.food, 0, 100);
+  if (it.heal) P.hp = clamp(P.hp + it.heal, 0, P.maxHp);
+  if (it.stam) { P.stamina = 100; H.stamina = Math.min(100, H.stamina + it.stam * 0.3); }
+  if (it.focus) P.focus = clamp(P.focus + it.focus, 0, 100);
+  sfx(it.drink ? 'drink' : 'eat');
+  G.ui.toast(`${it.drink ? 'Drank' : 'Ate'} ${it.name}`);
+}
 function useItem(id) { const it = ITEMS[id]; if (!it || !G.inv[id]) return; if (it.food) return eat(id); if (it.heal) { addItem(id, -1); P.hp = clamp(P.hp + it.heal, 0, P.maxHp); G.ui.toast('Tonic: health restored'); } if (it.doc) G.ui.showDoc(it.doc); }
 
 // ---------------- interactions ----------------
