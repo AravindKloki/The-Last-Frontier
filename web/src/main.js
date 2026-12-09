@@ -194,13 +194,15 @@ function loop(now) {
   } else if (G.mode === 'cinematic') {
     // the world keeps living behind the camera: people walk, trees swap, the story's pieces animate
     const cdt = rdt * (G.csSlow || 1); // slow-motion shots slow the living world behind the camera
-    G.time += cdt; E.updateEnts(cdt); updateScenery(cdt, camera); updateSetpieces(); updateLandmarks(cdt); updateStory(cdt);
+    // while a filmed cutscene covers the screen the world is not drawn or simulated: all the frame time goes to the video
+    if (!G.filmOn) { G.time += cdt; E.updateEnts(cdt); updateScenery(cdt, camera); updateSetpieces(); updateLandmarks(cdt); updateStory(cdt); }
     updateCutscene(rdt);
   } else if (G.mode === 'title') {
     titleA += rdt * 0.03; G.time += rdt;
     const c = LOC.ranch; camera.position.set(c.x + Math.sin(titleA) * 70, heightAt(c.x, c.z) + 26, c.z + Math.cos(titleA) * 70);
     camera.lookAt(c.x, heightAt(c.x, c.z) + 4, c.z); G.camYaw = titleA + Math.PI;
   }
+  if (G.filmOn) { updateAudio(rdt, { combat: false, mode: G.mode, night: env.night, pos: P.pos, rain: 0, speed: 0, altitude: P.pos.y, inTown: false }); clearTapsSoft(); return; }
   if (G.mode !== 'menu' && G.mode !== 'panel' && G.mode !== 'doc') updateEnv(live ? dt : rdt * 0.4);
   animateWorld(rdt, env.night);
   updateFx(dt);

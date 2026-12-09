@@ -129,13 +129,75 @@ export const SCENES = {
   },
 };
 
+// ---- filmed cutscenes ----
+// Each scene can play a pre-rendered film (assets/video/<id>.mp4) instead of the in-engine shots. The captions are the
+// scene's own lines (same order, same Tamil text and voice clips); each cue is [start second in the film, line index].
+// A cue waits for the previous voice line to finish, so voices never overlap. If the film cannot load or stalls, the
+// in-engine version plays instead, so a cutscene never breaks.
+const FILMS = {
+  opening: [[0.3, 0], [8.7, 2], [16.9, 3], [23.2, 4]],
+  q_c2_sleep: [[0.6, 0]],
+  q_c3_gather: [[0.5, 0], [8.4, 1]],
+  q_c4_city: [[0.6, 0], [6.0, 1]],
+  q_c5_road: [[5.2, 0]],
+  q_c6_trust: [[2.2, 0], [9.2, 1]],
+  reunion: [[0.5, 0], [10.6, 1]],
+  q_c7_alliance: [[9.8, 0]],
+  core: [[6.4, 0]],
+  q_c8_after: [[1.5, 0]],
+  epilogue: [[0.8, 0], [6.0, 1]],
+};
+const ORDER = Object.keys(FILMS), filmFailed = new Set();
+const filmSrc = (id) => `assets/video/${id}.mp4`;
+let vid = null;
+// warm the browser cache for a film (the next one in the story, or the opening on the title screen)
+export function prefetchFilm(id) { if (FILMS[id] && !filmFailed.has(id)) fetch(filmSrc(id), { priority: 'low' }).catch(() => {}); }
+function startFilm() {
+  const cues = FILMS[cs.id]; if (!cues || filmFailed.has(cs.id) || G.settings?.films === false) return false;
+  const caps = cs.def.shots.filter((s) => s.cap).map((s) => s.cap);
+  vid.src = filmSrc(cs.id); vid.currentTime = 0; vid.style.display = 'block';
+  vid.volume = Math.min(1, 0.7 * (G.settings?.volume ?? 1));
+  cs.film = { cues: cues.filter(([, i]) => caps[i]).map(([t, i]) => ({ t, cap: caps[i] })), k: 0, capAt: 0, wait: 0, playing: false };
+  vid.onplaying = () => { if (cs?.film) cs.film.playing = true; };
+  vid.onerror = () => filmFail();
+  vid.play().catch(() => { vid.muted = true; vid.play().catch(() => filmFail()); }); // autoplay with sound refused: play muted
+  G.filmOn = true; capEl.classList.remove('on'); hush(); // a film starts clean: no line from the world talks over it
+  return true;
+}
+function stopFilm() { if (!vid) return; vid.onplaying = vid.onerror = null; vid.pause(); vid.removeAttribute('src'); vid.load(); vid.style.display = 'none'; G.filmOn = false; }
+// the film would not play: fall back to the in-engine shots of the same scene
+function filmFail() {
+  if (!cs?.film) return; filmFailed.add(cs.id); cs.film = null; stopFilm(); hush();
+  cs.i = -1; next();
+}
+function showCap(cap) {
+  const [who, line] = splitSpeaker(tr(cap)), [enWho, enLine] = splitSpeaker(cap);
+  capEl.innerHTML = who ? `<b>${esc(who)}</b><span>${esc(line)}</span>` : `<span class="narr">${esc(line)}</span>`;
+  capEl.classList.add('on');
+  speak(enWho || 'narrator', enLine, line);
+}
+function updateFilm(dt) {
+  const f = cs.film, t = vid.currentTime, busy = voiceBusy();
+  if (!f.playing) { f.wait += dt; if (f.wait > 8) filmFail(); return; } // never started (offline, unsupported codec): fall back
+  // the film's own sound sits under the voices
+  vid.volume = Math.min(1, (busy ? 0.35 : 0.7) * (G.settings?.volume ?? 1));
+  const c = f.cues[f.k];
+  if (c && t >= c.t && !busy) { showCap(c.cap); f.k++; f.capAt = cs.t; }
+  else if (capEl.classList.contains('on') && !busy && cs.t - f.capAt > 2.5) capEl.classList.remove('on');
+  // done once the film has ended and the last line has been spoken (the last frame holds while a voice finishes)
+  if ((vid.ended || t >= (vid.duration || 1e9) - 0.05) && f.k >= f.cues.length && !busy) endCutscene();
+}
+
 export function initCutscenes() {
   addTA(TA_CS);
   el = document.createElement('div'); el.id = 'cs'; el.innerHTML = '<div class="dip"></div><div class="vig"></div><div class="cap"></div><div class="skip"></div>'; document.body.appendChild(el);
   capEl = el.querySelector('.cap'); skipEl = el.querySelector('.skip'); dipEl = el.querySelector('.dip');
+  vid = document.createElement('video'); vid.id = 'csfilm'; vid.playsInline = true; vid.preload = 'auto'; vid.setAttribute('playsinline', '');
+  const lb = document.getElementById('lbox'); lb ? lb.before(vid) : document.body.appendChild(vid);
   const skip = (e) => { if (!cs) return; if (e.type === 'keydown' && !['Space', 'Enter', 'Escape', 'NumpadEnter'].includes(e.code)) return; e.preventDefault?.(); e.stopImmediatePropagation?.(); if (cs.t > 0.6) endCutscene(); };
   addEventListener('keydown', skip, true); el.addEventListener('click', skip);
   G.cutscene = playCutscene;
+  setTimeout(() => prefetchFilm('opening'), 1500); // ready by the time a new game starts
 }
 
 export function playCutscene(id, done) {
@@ -146,7 +208,7 @@ export function playCutscene(id, done) {
   G.mode = 'cinematic'; G.csCue = CUES[id] || null; document.exitPointerLock?.();
   document.getElementById('lbox')?.classList.add('on');
   el.classList.add('on'); skipEl.textContent = tr('Space — skip');
-  next();
+  if (!startFilm()) next();
   return true;
 }
 function next() {
@@ -172,6 +234,7 @@ export function updateCutscene() {
   // wall-clock timing: shot lengths stay exact even when frames are slow (the game's frame step is capped)
   const now = performance.now(), dt = Math.min(0.5, (now - (cs.last || now)) / 1000); cs.last = now;
   cs.t += dt; cs.st += dt;
+  if (cs.film) { updateFilm(dt); return true; }
   const s = cs.def.shots[cs.i]; if (!s) return false;
   for (const c of cs.cues) if (!c.done && cs.st >= c.t) { c.done = true; sfx(c.n); }
   const k = smooth(Math.min(1, cs.st / s.dur));
@@ -187,7 +250,8 @@ export function updateCutscene() {
 }
 export function endCutscene() {
   if (!cs) return;
-  const c = cs; cs = null; hush();
+  const c = cs; cs = null; hush(); stopFilm();
+  prefetchFilm(ORDER[ORDER.indexOf(c.id) + 1]);
   el.classList.remove('on'); capEl.classList.remove('on'); G.csSlow = 1; G.csCue = null;
   const canvas = G.renderer?.domElement || document.querySelector('canvas'); if (canvas) canvas.style.filter = '';
   document.getElementById('lbox')?.classList.remove('on');
