@@ -98,24 +98,26 @@ Use it for casting, for ElevenLabs takes, for mocap/animation direction and for 
 
 | Character | Who | Voice | Manner | Tamil voice |
 |---|---|---|---|---|
-| **Jonah Crane** (13) | Bounty hunter with 700 credits on Elias's head; respects him | Smooth, cool baritone; dry amusement; unhurried | Stands relaxed with his hands always visible. He folds the bounty wire, tips his hat and smiles coldly | Proposed: deep calm male |
-| **Mae Dawson** (2) | Runs the general store | Bright, warm and brisk, with shopkeeper charm | Wipes the counter and leans in to lower her voice for gossip | Proposed: warm mid female |
-| **Doc Abernathy** (6) | Town doctor, older, dry wit | Thin, dry, older male; a practised bedside manner; trembling when scared | Peeks through the blinds and straightens his posture to find courage. He polishes his spectacles | Proposed: older soft male |
-| **Abe Mercer** (7) | Ruined rancher | Weathered and defeated; chokes up with gratitude | Stares at the dirt with his hat in his hands and shoulders slumped | Proposed: older low male |
-| **Hollis Grey** (7) | Wounded homesteader (wolf attack) | Weak and shivering, gasping between words; strength returns after the tonic | Clutches his leg and taps the paper for emphasis once he has recovered | Proposed: mid male |
-| **Amos Reed** (7) | Old relay operator who knew Elias's unit | Trembling, elderly; a conspiratorial whisper | Squints through thick glasses and grips Elias's sleeve. Reads documents out loud | Proposed: elderly male |
-| **Vance Lowry** (8) | Nervous informant | Fast-talking and slick, with panicked whispers | Eyes the door, wipes his sweat and talks with his hands too fast | Proposed: Karthik Tamil Voice 3.0 (young, Chennai) |
-| **Wade Kessler** (6) | Mercenary boss | Relaxed arrogance turning to groans when wounded | Leans against posts, shrugs and whistles to his men | Proposed: confident mid male |
-| **The Elder** (6) | Leader of the mountain folk | Ancient and booming, with a rhythmic, prophetic cadence | Immovable; a staff in hand and a solemn nod. The wind is always in his hair | Proposed: deep elderly male |
-| **Mags** (4) | Safe-house keeper in Saint Creek | Brisk, sharp-eyed, a hushed warning | Pulls curtains shut, wipes her hands on her apron and taps the counter | Proposed: sharp mid female |
-| **Tom Hayes** (3) | Martha's teenage son | Young and shaken; a sheepish grin later | Limps and fidgets; looks up to Elias | Proposed: Sathya Prakash (young male) |
-| **Pike** (5) | Blackwell ranch-gate guard | Smug, mocking and bribable | Hand on his rifle; pockets coins and looks away | Proposed: nasal mid male |
-| **Cole Varga** (4) | Gang driver who cracks under pressure | Panicked and breathless; spills everything | Hands raised, scrambling backward | Proposed: rough mid male |
-| **Hank Rourke** (4) | Horse rustler | Cocky, then a hearty laugh | Blocks the trail on horseback and tosses the reins over | Proposed: hearty male |
-| **Blackwell foreman** (3) | Seizes the ranch | Smug and bureaucratic | Waves the deed and laughs as he walks off | Proposed: crisp male |
-| **Checkpoint guard** (5) | Saint Creek gate | Bored, flat authority | Blocks the gate, barely glances at papers and pockets bribes | Proposed: flat male |
+| **Jonah Crane** (13) | Bounty hunter with 700 credits on Elias's head; respects him | Smooth, cool baritone; dry amusement; unhurried | Stands relaxed with his hands always visible. He folds the bounty wire, tips his hat and smiles coldly | Nithi – Poetic & Calm (`AB0QI1newrjZLalj4aEo`) |
+| **Mae Dawson** (2) | Runs the general store | Bright, warm and brisk, with shopkeeper charm | Wipes the counter and leans in to lower her voice for gossip | Thivi – Warm, Friendly (`yoYKtfxXhvF4I2Oza5B9`) |
+| **Doc Abernathy** (6) | Town doctor, older, dry wit | Thin, dry, older male; a practised bedside manner; trembling when scared | Peeks through the blinds and straightens his posture to find courage. He polishes his spectacles | Mohanlal – Natural, Calm (`5RvT42yho9PKXu2vTVf5`) |
+| **Abe Mercer** (7) | Ruined rancher | Weathered and defeated; chokes up with gratitude | Stares at the dirt with his hat in his hands and shoulders slumped | Muthu – Sad & Heartbroken (`dtMbnAr41JQW4NAQxqk6`) |
+| **Hollis Grey** (7) | Wounded homesteader (wolf attack) | Weak and shivering, gasping between words; strength returns after the tonic | Clutches his leg and taps the paper for emphasis once he has recovered | Velan – Natural Conversational (`LIy6YYVCIXMyh2xV3uBa`) |
+| **Amos Reed** (7) | Old relay operator who knew Elias's unit | Trembling, elderly; a conspiratorial whisper | Squints through thick glasses and grips Elias's sleeve. Reads documents out loud | Shishyan – Narration (`AH5BNKF0KkELGbigIbto`) |
+| **Vance Lowry** (8) | Nervous informant | Fast-talking and slick, with panicked whispers | Eyes the door, wipes his sweat and talks with his hands too fast | Muthu – Anxious, Tense (`794ktiUc2LY0Z7omtWdV`) |
+| **Wade Kessler** (6) | Mercenary boss | Relaxed arrogance turning to groans when wounded | Leans against posts, shrugs and whistles to his men | Modern Karikalan (`FQKHTVbUuJBaI8I2cdh3`) |
+| **The Elder** (6) | Leader of the mountain folk | Ancient and booming, with a rhythmic, prophetic cadence | Immovable; a staff in hand and a solemn nod. The wind is always in his hair | Arunachalam – Fierce (`Mva2eohOzHZN2DWTfATq`) |
+| **Mags** (4) | Safe-house keeper in Saint Creek | Brisk, sharp-eyed, a hushed warning | Pulls curtains shut, wipes her hands on her apron and taps the counter | Kalaimathy (`OdheDYLMfmkM7gPOuvZh`) |
+| **Tom Hayes** (3) | Martha's teenage son | Young and shaken; a sheepish grin later | Limps and fidgets; looks up to Elias | Sathya Prakash (`WZj2EG0H4oW9FMeJTGYm`) |
+| **Pike** (5) | Blackwell ranch-gate guard | Smug, mocking and bribable | Hand on his rifle; pockets coins and looks away | Bharadwaj – Angry & Gritty (`GvJuSphBLmPNl1oo0FuR`) |
+| **Cole Varga** (4) | Gang driver who cracks under pressure | Panicked and breathless; spills everything | Hands raised, scrambling backward | Tamil Macha (`ZofX6WAg9ztroizmikb1`) |
+| **Hank Rourke** (4) | Horse rustler | Cocky, then a hearty laugh | Blocks the trail on horseback and tosses the reins over | Rajan – Energetic (`mclFA5OYbZNKSoZk5HkL`) |
+| **Blackwell foreman** (3) | Seizes the ranch | Smug and bureaucratic | Waves the deed and laughs as he walks off | Manimaran Shan (`E8Ye8tIsUnhqFBcIb75t`) |
+| **Checkpoint guard** (5) | Saint Creek gate | Bored, flat authority | Blocks the gate, barely glances at papers and pockets bribes | Rajesh (`m0lcwZyGBv7qAC1mRpNU`) |
 
 ## Townsfolk barks
+
+Recorded barks: townsfolk use Ishwari (`9Run4mn2ZwrNmeT7XXmm`), settlers Velan, Saint Creek citizens Karthik (`fWV01zF465JcQcwuvCln`), deputies Manimaran Shan (`IzwS5ahgrtEniiycPDIR`), Dry Creek hands Tamil Macha and the mountain folk Rajan – Warm Documentary (`riYXWNZuXIgD9ZohNRkx`).
 
 | Mood | Voice | Manner |
 |---|---|---|
