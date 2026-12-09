@@ -3,6 +3,7 @@
 // a stretched unit box (a wall, a plank, a coat) gets correctly sized wood grain or weave with no UV unwrapping.
 // Static scenery is textured in world space; moving characters use model space so the pattern doesn't swim.
 import * as THREE from '../vendor/three.module.min.js';
+import { G } from './util.js';
 
 const S = 256;
 // tileable value noise: lattice wraps at `per` cells so the canvas repeats seamlessly
@@ -69,7 +70,9 @@ export function surfaceTex(kind) {
 const SPEC = { grain: [1.6, 0.35], ground: [7, 0.55], rock: [6, 0.6], plank: [2.4, 0.55], shingle: [2.2, 0.5], cloth: [0.45, 0.5], skin: [0.6, 0.25], bark: [1.4, 0.6], leaf: [3, 0.45], metal: [2, 0.4] };
 
 // Patch a Lambert/Phong/Standard material with triplanar detail. opts: {local, macro, scale, k}
+// low graphics: one texture lookup instead of three (read when each material is made, after settings load)
 export function triplanar(m, kind, opts = {}) {
+  const LOW = G.settings?.quality === 'low';
   const [tile, k] = SPEC[kind] || SPEC.grain;
   const u = { tpMap: { value: surfaceTex(kind) }, tpScale: { value: 1 / (opts.scale || tile) }, tpK: { value: opts.k ?? k } };
   const local = !!opts.local, macro = !!opts.macro;
@@ -87,14 +90,15 @@ export function triplanar(m, kind, opts = {}) {
       {
         vec3 tw = pow(abs(normalize(vTpN)), vec3(4.0)); tw /= (tw.x + tw.y + tw.z + 1e-5);
         vec3 p = vTpPos * tpScale;
-        float t = texture2D(tpMap, p.zy).r * tw.x + texture2D(tpMap, p.xz).r * tw.y + texture2D(tpMap, p.xy).r * tw.z;
+        ${LOW ? `float t = texture2D(tpMap, tw.y > 0.5 ? p.xz : tw.x > tw.z ? p.zy : p.xy).r;` // one lookup on low-end GPUs
+        : `float t = texture2D(tpMap, p.zy).r * tw.x + texture2D(tpMap, p.xz).r * tw.y + texture2D(tpMap, p.xy).r * tw.z;`}
         float fadeK = 1.0 - smoothstep(45.0, 170.0, length(vViewPosition)); // fine detail fades out before it can alias
         float d = 1.0 + (t * 2.0 - 1.0) * tpK * fadeK;
         ${macro ? 'd *= 0.86 + texture2D(tpMap, p.xz * 0.071 + 0.37).r * 0.28;' : ''}
         diffuseColor.rgb *= d;
       }`);
   };
-  m.customProgramCacheKey = () => `tp${local ? 'L' : 'W'}${macro ? 'M' : ''}`;
+  m.customProgramCacheKey = () => `tp${local ? 'L' : 'W'}${macro ? 'M' : ''}${LOW ? 'q' : ''}`;
   return m;
 }
 

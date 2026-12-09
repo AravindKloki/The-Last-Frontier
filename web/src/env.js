@@ -13,7 +13,7 @@ export const env = { hour: 16.5, weather: 'clear', wTarget: 'clear', rain: 0, fo
 let sky, sun, hemi, stars, rain, scene, viewFar = 600;
 export function initEnv(sc, quality) {
   scene = sc;
-  viewFar = quality === 'low' ? 380 : quality === 'high' ? 820 : 600;
+  viewFar = quality === 'low' ? 320 : quality === 'high' ? 820 : 600;
   sky = new THREE.Mesh(new THREE.SphereGeometry(1400, 24, 12), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { top: { value: C(0) }, hor: { value: C(0) }, sunDir: { value: new THREE.Vector3() }, sunCol: { value: C(0xfff1c0) }, sunK: { value: 1 } },
@@ -68,10 +68,11 @@ export function updateEnv(dt, focus) {
   scene.fog.near = lerp(60, 8, env.fogK); scene.fog.far = lerp(viewFar, 110, env.fogK) * (1 - env.rain * 0.3);
   const moon = e < 0;
   sun.color.setHSL(0.09, lerp(0.2, 0.75, dusk), lerp(0.75, 0.62, dusk));
-  sun.intensity = (moon ? 0.75 * smoothstep(0, 0.3, -e) : 3.2 * smoothstep(-0.02, 0.15, e)) * (1 - env.cloud * 0.6);
+  sun.intensity = (moon ? 1.55 * smoothstep(0, 0.3, -e) : 3.2 * smoothstep(-0.02, 0.15, e)) * (1 - env.cloud * 0.6);
   if (moon) sun.color.set(0x8fa6d8);
-  hemi.intensity = lerp(0.42, 1.15, day) * (1 - env.cloud * 0.25) + 0.12;
-  hemi.color.copy(top).lerp(C(0xffffff), 0.35);
+  // nights stay readable: a cool moonlit fill instead of the near-black sky colour
+  hemi.intensity = lerp(0.95, 1.15, day) * (1 - env.cloud * 0.25) + 0.12;
+  hemi.color.copy(top).lerp(C(0xffffff), 0.35).lerp(C(0x7d90b8), env.night * 0.6);
   stars.material.opacity = env.night * (1 - env.cloud);
   const p = G.player ? G.player.pos : new THREE.Vector3();
   const L = moon ? env.sunDir.clone().negate() : env.sunDir;

@@ -38,10 +38,10 @@ export function initSetpieces(sc, env) {
   const T = LOC.temple;
   sites.push({ pos: new THREE.Vector3(T.x, 0, T.z), dist: 520, build: async () => {
     const g = await load('temple'), m = g.scene; prep(m, 0.3);
-    const k = 1.25, root = new THREE.Group(); root.add(m); m.scale.setScalar(k); root.rotation.y = -Math.PI / 2;
+    const k = 1.7, root = new THREE.Group(); root.add(m); m.scale.setScalar(k); root.rotation.y = -Math.PI / 2;
     // sit the crag on the highest ground under the monastery so terrain never pokes through its floors
-    let top = -1e9; for (let dx = -26; dx <= 26; dx += 6.5) for (let dz = -26; dz <= 26; dz += 6.5) top = Math.max(top, heightAt(T.x + dx, T.z + dz));
-    root.position.set(T.x + 14, top - 2.2, T.z); scene.add(root); root.updateMatrixWorld(true);
+    let top = -1e9; for (let dx = -34; dx <= 34; dx += 8.5) for (let dz = -34; dz <= 34; dz += 8.5) top = Math.max(top, heightAt(T.x + dx, T.z + dz));
+    root.position.set(T.x + 19, top - 3, T.z); scene.add(root); root.updateMatrixWorld(true);
     // the buildings are solid; the rock skirt around them is ringed with boulders, broken at the western stair
     const bb = new THREE.Box3(); m.traverse((o) => { if (o.isMesh && !/Rock_Terrain|Tree/.test(o.name)) bb.expandByObject(o); });
     boxCollider(bb.min.x + 3, bb.min.z + 3, bb.max.x - 3, bb.max.z - 3, root.position.y + 2, 14);

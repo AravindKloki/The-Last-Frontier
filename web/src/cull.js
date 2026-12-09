@@ -16,7 +16,8 @@ function register(o) {
   if (o.userData.rig || o.isSkinnedMesh) r = 1.2;
   else { box.setFromObject(o); if (box.isEmpty()) return; box.getBoundingSphere(sph); r = sph.radius; }
   if (r > 60) return; // terrain, water, sky, landmarks: always drawn (landmarks run their own level of detail)
-  list.push({ o, max: Math.min(900, Math.max(o.userData.rig ? 220 : 150, r * 45)), on: true });
+  const qk = G.settings?.quality === 'low' ? 0.7 : 1; // low-end: draw small things less far
+  list.push({ o, max: Math.min(900, Math.max(o.userData.rig ? 220 : 150, r * 45)) * qk, on: true });
 }
 function setOn(e, on) {
   e.on = on;

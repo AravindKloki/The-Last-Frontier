@@ -265,6 +265,34 @@ function moveTo(e, tx, tz, speed, dt, stop = 0.8) {
   if (e.stuck > 2.2) e.stuck = 0;
   return false;
 }
+// what a resident does once they have arrived: chat with a neighbour, fold their arms, work, scratch their head,
+// take a few steps about, and turn to greet the player when they come close
+const GESTS = ['arms', 'hips', 'scratch', 'work', 'talk', 'look'];
+function pastime(e, dt, d, roam) {
+  const P = G.player;
+  if ((e.actT = (e.actT ?? R() * 3) - dt) <= 0) {
+    e.actT = 4 + R() * 7; e.gest = null; e.mate = null;
+    const r = R();
+    if (r < 0.4) { // find someone to talk to
+      let best = null, bd = 6;
+      for (const o of ents) if (o !== e && o.kind === 'human' && o.alive && !o.hostile && o.state === 'idle') { const q = o.pos.distanceTo(e.pos); if (q < bd) { bd = q; best = o; } }
+      if (best) { e.mate = best; e.gest = 'talk'; if (!best.mate) { best.mate = e; best.gest = 'listen'; best.actT = e.actT; } }
+    }
+    if (!e.gest && roam && r < 0.62) { const a = R() * 6.28, k = 0.8 + R() * 1.8; e.mx = Math.sin(a) * k; e.mz = Math.cos(a) * k; }
+    else if (!e.gest) e.gest = GESTS[(R() * GESTS.length) | 0];
+    if (e.gest === 'talk' && !e.mate) e.gest = 'arms';
+    if (e.gest === 'look') e.lookYawGoal = e.yaw + (R() - 0.5) * 2.4;
+  }
+  if (e.mate && e.mate.alive && e.mate.pos.distanceTo(e.pos) < 7) {
+    face(e, e.mate.pos.x, e.mate.pos.z, dt, 3);
+    if (e.gest === 'listen' && e.mate.gest === 'talk' && R() < dt * 0.25) { e.gest = 'talk'; e.mate.gest = 'listen'; } // take turns
+  } else if (e.mate) { e.mate = null; e.gest = 'arms'; }
+  else if (e.gest === 'look' && e.lookYawGoal != null) e.yaw = dampAngle(e.yaw, e.lookYawGoal, 1.5, dt);
+  if (d < 7) {
+    if (!e.mate) face(e, P.pos.x, P.pos.z, dt, 3);
+    if (!e.greeted && d < 6 && !P.dead) { e.greeted = true; e.gest = 'wave'; e.actT = 1.8; }
+  } else if (d > 14) e.greeted = false;
+}
 function face(e, x, z, dt, k = 8) { e.yaw = dampAngle(e.yaw, Math.atan2(x - e.pos.x, z - e.pos.z), k, dt); }
 
 // ---------- perception ----------
@@ -396,8 +424,9 @@ function updateHuman(e, dt, far) {
       } else if (e.patrol) { const p = e.patrol[e.wpi % e.patrol.length]; if (moveTo(e, p[0], p[1], 1.6, dt, 1.5)) { e.wpt += dt; if (e.wpt > 2.5) { e.wpi++; e.wpt = 0; } } break; }
       else if (e.def.at) tgt = anchor(e.def.at);
       const night = (e.def.wander && (env.hour >= 23 || env.hour < 6)) || (e.def.sched && e.schedIn); // asleep indoors once home
-      if (tgt && moveTo(e, tgt.x, tgt.z, 1.5, dt, 1.2)) { if (night) e.model.visible = false; if (d < 7) face(e, P.pos.x, P.pos.z, dt, 3); }
-      else e.model.visible = true;
+      const roam = !!(e.def.sched || e.def.wander) && !night;
+      if (tgt && moveTo(e, tgt.x + (roam ? e.mx || 0 : 0), tgt.z + (roam ? e.mz || 0 : 0), 1.5, dt, 1.2)) { if (night) e.model.visible = false; else pastime(e, dt, d, roam); }
+      else { e.model.visible = true; e.gest = null; }
       if (e.def.barks && d < 4.5 && (e.barkCD -= dt) <= 0 && G.mode === 'play' && !G.duel) { const b = BARKS[e.def.barks]; const pool = G.rep >= 10 ? b.good : G.rep <= -10 ? b.bad : b.any; G.ui.bark(e.name, pool[(R() * pool.length) | 0]); e.barkCD = 30; }
       else if (d >= 4.5) e.barkCD = Math.min(e.barkCD, 2);
     }
@@ -408,7 +437,7 @@ function updateHuman(e, dt, far) {
   let lookYaw = null;
   if (e.state !== 'combat' && d < 7 && !P.dead) lookYaw = angDiff(e.yaw, Math.atan2(P.pos.x - e.pos.x, P.pos.z - e.pos.z));
   const fl = e.flinch > 0 ? 0.7 : 0; e.flinch = 0;
-  animHuman(e.model, dt, { lookYaw, flinch: fl, speed: e.speed, weapon: e.state === 'combat' || e.draw ? ws : null, aim: e.aim, aimPitch: aimP, surrender: e.state === 'surrender', injured: e.def.pose === 'injured' || (e.id === 'hollis' && G.quests.q_station?.state === 'active' && !G.flags.hollis_saved && G.quests.q_station.stage >= 2), draw: e.draw });
+  animHuman(e.model, dt, { idle: e.state === 'idle' && !e.hostile ? e.gest : null, lookYaw, flinch: fl, speed: e.speed, weapon: e.state === 'combat' || e.draw ? ws : null, aim: e.aim, aimPitch: aimP, surrender: e.state === 'surrender', injured: e.def.pose === 'injured' || (e.id === 'hollis' && G.quests.q_station?.state === 'active' && !G.flags.hollis_saved && G.quests.q_station.stage >= 2), draw: e.draw });
 }
 function finishHuman(e, dt, st) {
   e.pos.y = heightAt(e.pos.x, e.pos.z); e.model.position.copy(e.pos); e.model.rotation.y = e.yaw;

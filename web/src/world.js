@@ -263,29 +263,85 @@ export function colLocal(g, lx, lz, lw, ld, h) {
 }
 export function toWorld(g, lx, ly, lz) { g.updateMatrixWorld(true); return g.localToWorld(new THREE.Vector3(lx, ly, lz)); }
 
+// Every closed building is a walk-in shell: four walls with a doorway, a plank floor, furniture and a lamp. The roof
+// lifts away while the player is inside so the camera can see the room; furniture is only drawn up close.
+export const interiors = [];
+const FURN = { wood: 0x5a4030, dark: 0x3a2a1e, cloth: 0x7a3a2a, linen: 0xcfc4ae };
+function furnish(o, inner, w, d, h) {
+  const t = 0.25, iw = w - 2 * t, id = d - 2 * t, bz = -d / 2 + t, kind = o.id || (o.sign ? 'shop' : 'home');
+  const table = (x, z) => { box(1.4, 0.08, 0.9, FURN.wood, x, 0.98, z, inner); for (const a of [-1, 1]) for (const b of [-1, 1]) box(0.08, 0.76, 0.08, FURN.dark, x + a * 0.6, 0.58, z + b * 0.36, inner); for (const a of [-1, 1]) box(0.42, 0.06, 0.42, FURN.wood, x + a * 1.05, 0.68, z, inner); };
+  const shelf = (x, z, wd) => { box(wd, 2.2, 0.4, FURN.dark, x, 1.3, z, inner); for (let i = 0; i < 3; i++) for (let j = 0; j < Math.floor(wd / 0.5); j++) box(0.3, 0.32, 0.26, [0x8a6a3a, 0x6a7a4a, 0x9a4a3a, 0x7a6a5a][(i + j) % 4], x - wd / 2 + 0.35 + j * 0.5, 0.75 + i * 0.66, z + 0.04, inner); };
+  if (kind === 'church') {
+    for (let r = 0; r < 5; r++) for (const s of [-1, 1]) { const z = bz + 4 + r * 1.7; box(iw * 0.36, 0.08, 0.5, FURN.wood, s * iw * 0.24, 0.7, z, inner); box(iw * 0.36, 0.7, 0.08, FURN.wood, s * iw * 0.24, 0.95, z - 0.25, inner); }
+    box(1.6, 1.1, 0.8, FURN.linen, 0, 0.8, bz + 1.4, inner); box(0.08, 1.2, 0.08, 0xc9a550, 0, 1.9, bz + 1.4, inner); box(0.6, 0.08, 0.08, 0xc9a550, 0, 2.2, bz + 1.4, inner);
+    return;
+  }
+  if (kind === 'saloon') {
+    box(iw * 0.7, 1.15, 0.7, FURN.dark, -iw * 0.1, 0.8, bz + 1.6, inner); box(iw * 0.7 + 0.2, 0.08, 0.85, FURN.wood, -iw * 0.1, 1.42, bz + 1.6, inner);
+    shelf(-iw * 0.1, bz + 0.3, iw * 0.6); colLocal(inner.parent, -iw * 0.1, bz + 1.6, iw * 0.7, 0.7, 1.2);
+    table(-iw * 0.25, 1); table(iw * 0.25, 1.6); table(iw * 0.3, -1.2); box(1.6, 1.2, 0.5, 0x1e1612, iw / 2 - 1.2, 0.85, bz + 0.5, inner); // piano
+    return;
+  }
+  if (kind === 'home' || /^house/.test(kind) || kind === 'hotel') {
+    box(1.1, 0.4, 2.1, FURN.dark, -iw / 2 + 0.75, 0.55, bz + 1.3, inner); box(1, 0.16, 1.9, FURN.linen, -iw / 2 + 0.75, 0.82, bz + 1.35, inner); box(1, 0.12, 0.5, FURN.cloth, -iw / 2 + 0.75, 0.9, bz + 2.1, inner);
+    table(iw * 0.15, id * 0.05); box(0.9, 1.1, 0.6, 0x2a2420, iw / 2 - 0.6, 0.75, bz + 0.5, inner); // stove
+    return;
+  }
+  // shops, offices and the sheriff: a counter across the room, shelves behind it, a table out front
+  box(iw * 0.6, 1.05, 0.6, FURN.dark, 0, 0.75, bz + 1.7, inner); box(iw * 0.6 + 0.2, 0.08, 0.75, FURN.wood, 0, 1.32, bz + 1.7, inner);
+  colLocal(inner.parent, 0, bz + 1.7, iw * 0.6, 0.6, 1.2);
+  shelf(0, bz + 0.3, iw * 0.8);
+  if (kind === 'sheriff') { box(2.4, 2.4, 0.08, 0x2a2a2c, iw / 2 - 1.3, 1.45, id * 0.1, inner, 'metal'); for (let i = 0; i < 6; i++) box(0.05, 2.4, 0.05, 0x2a2a2c, iw / 2 - 2.4 + i * 0.4, 1.45, id * 0.1 + 1.2, inner, 'metal'); }
+  else table(-iw * 0.2, id * 0.15);
+}
 export function building(scene, o) {
   const { x, z, yaw = 0, w = 8, d = 8, h = 4, wall = 0x8b6b4a, roof = 0x4a3b30, sign, porch = true, open } = o;
   const g = new THREE.Group(); g.position.set(x, heightAt(x, z), z); g.rotation.y = yaw; scene.add(g);
   box(w + 0.4, 0.8, d + 0.4, 0x51473e, 0, -0.2, 0, g, 'rock');
+  const roofs = [], t = 0.25, dw = 1.8, dh = 2.7;
   if (open) {
-    box(w, h, 0.25, wall, 0, h / 2, -d / 2, g, 'plank'); box(0.25, h, d, wall, -w / 2, h / 2, 0, g, 'plank'); box(0.25, h, d, wall, w / 2, h / 2, 0, g, 'plank');
+    box(w, h, t, wall, 0, h / 2, -d / 2, g, 'plank'); box(t, h, d, wall, -w / 2, h / 2, 0, g, 'plank'); box(t, h, d, wall, w / 2, h / 2, 0, g, 'plank');
     colLocal(g, 0, -d / 2, w, 0.4, h); colLocal(g, -w / 2, 0, 0.4, d, h); colLocal(g, w / 2, 0, 0.4, d, h);
-  } else { box(w, h, d, wall, 0, h / 2, 0, g, 'plank'); colLocal(g, 0, 0, w, d, h + 3); }
+  } else {
+    // shell: back and side walls, a front wall (or the false front) with a doorway
+    box(w, h, t, wall, 0, h / 2, -d / 2 + t / 2, g, 'plank'); colLocal(g, 0, -d / 2 + t / 2, w, 0.4, h + 3);
+    for (const s of [-1, 1]) { box(t, h, d, wall, s * (w / 2 - t / 2), h / 2, 0, g, 'plank'); colLocal(g, s * (w / 2 - t / 2), 0, 0.4, d, h + 3); }
+    const fh = sign ? h + 2.4 : h, fzc = sign ? d / 2 + 0.15 : d / 2 - t / 2, ft = sign ? 0.3 : t, pw = (w - dw) / 2;
+    for (const s of [-1, 1]) { box(pw, fh, ft, wall, s * (dw / 2 + pw / 2), fh / 2, fzc, g, 'plank'); colLocal(g, s * (dw / 2 + pw / 2), fzc, pw, 0.45, h + 3); }
+    box(dw, fh - dh, ft, wall, 0, dh + (fh - dh) / 2, fzc, g, 'plank');
+    box(w - 0.5, 0.06, d - 0.5, 0x6b5440, 0, 0.23, 0, g, 'plank'); // floor
+  }
   const a = 0.52, hd = d / 2 + 0.45, L = hd / Math.cos(a), eave = h - 0.45 * Math.tan(a), ridge = h + (d / 2) * Math.tan(a);
-  for (const s of [1, -1]) { const r = box(w + 0.8, 0.14, L, roof, 0, (eave + ridge) / 2, (s * hd) / 2, g, 'shingle'); r.rotation.x = s * a; }
+  for (const s of [1, -1]) { const r = box(w + 0.8, 0.14, L, roof, 0, (eave + ridge) / 2, (s * hd) / 2, g, 'shingle'); r.rotation.x = s * a; roofs.push(r); }
   const gp = []; for (const s of [-1, 1]) gp.push(s * w / 2, h, -d / 2, s * w / 2, h, d / 2, s * w / 2, ridge - 0.05, 0);
   const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); gg.computeVertexNormals();
-  const gm = new THREE.Mesh(gg, triplanar(new THREE.MeshLambertMaterial({ color: wall, side: THREE.DoubleSide }), 'plank')); gm.castShadow = true; g.add(gm);
+  const gm = new THREE.Mesh(gg, triplanar(new THREE.MeshLambertMaterial({ color: wall, side: THREE.DoubleSide }), 'plank')); gm.castShadow = true; g.add(gm); roofs.push(gm);
   let fz = d / 2 + 0.05;
   if (sign) {
-    box(w, h + 2.4, 0.3, wall, 0, (h + 2.4) / 2, d / 2 + 0.15, g, 'plank'); fz = d / 2 + 0.33;
+    fz = d / 2 + 0.33;
     const sm = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.82, w * 0.82 * 0.22), new THREE.MeshLambertMaterial({ map: signTex(sign) }));
     sm.position.set(0, h + 1.2, fz); g.add(sm);
   }
   if (!open) {
-    box(1.3, 2.3, 0.1, 0x33241a, 0, 1.15, fz, g);
+    const hinge = grp0(g, -dw / 2 + 0.05, 0, fz - 0.2); hinge.rotation.y = -1.9; box(dw - 0.15, dh - 0.1, 0.08, 0x33241a, (dw - 0.15) / 2, (dh - 0.1) / 2 + 0.25, 0, hinge);
     if (w > 6) for (const s of [-1, 1]) box(1.1, 1.1, 0.08, 0, s * w * 0.3, 1.7, fz, g, windowMat);
     for (const s of [-1, 1]) box(0.08, 1, 1, 0, s * (w / 2 + 0.04), 1.7, 0, g, windowMat);
+    const inner = new THREE.Group(); g.add(inner); inner.visible = false; furnish(o, inner, w, d, h);
+    const lamp = vlight(0xffb070, 0, Math.max(w, d) + 4, 1.3); lamp.position.set(0, h - 0.6, 0); g.add(lamp);
+    box(0.3, 0.35, 0.3, 0, 0, h - 0.75, 0, inner, windowMat);
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const I = { g, roofs, inner, lamp, c, s, hw: w / 2, hd: d / 2, x, z, inside: false };
+    interiors.push(I);
+    // floor and porch are walkable ground a step above the dirt
+    const fy = g.position.y + 0.26, py = g.position.y + 0.35, pz1 = porch ? fz + 2.4 : fz;
+    const loc = (px, pz) => { const dx = px - x, dz = pz - z; return [c * dx - s * dz, s * dx + c * dz]; };
+    const R = Math.hypot(w / 2 + 0.3, Math.max(d / 2, pz1)) + 0.5;
+    overlays.push({ x0: x - R, x1: x + R, z0: z - R, z1: z + R, at: (px, pz) => {
+      const [lx, lz] = loc(px, pz);
+      if (Math.abs(lx) < w / 2 - 0.1 && Math.abs(lz) < d / 2 - 0.1) return fy;
+      if (porch && Math.abs(lx) < w / 2 && lz > d / 2 - 0.1 && lz < pz1) return py;
+      return -Infinity;
+    } });
   }
   if (porch && !open) {
     box(w, 0.2, 2.4, 0x6b5440, 0, 0.25, fz + 1.2, g, 'plank');
@@ -294,7 +350,23 @@ export function building(scene, o) {
   }
   g.userData.front = fz; return g;
 }
-
+const grp0 = (parent, x, y, z) => { const q = new THREE.Group(); q.position.set(x, y, z); parent.add(q); return q; };
+// roofs lift away while the player stands inside; furniture and the room lamp only matter up close
+let intTimer = 0;
+function updateInteriors(dt, night) {
+  const P = G.player; if (!P) return;
+  intTimer -= dt; const scan = intTimer <= 0; if (scan) intTimer = 0.25;
+  for (const I of interiors) {
+    const dx = P.pos.x - I.x, dz = P.pos.z - I.z;
+    if (scan) {
+      const near = dx * dx + dz * dz < 45 * 45; if (near !== I.inner.visible) I.inner.visible = near;
+      const lx = I.c * dx - I.s * dz, lz = I.s * dx + I.c * dz;
+      const inside = !P.mounted && Math.abs(lx) < I.hw - 0.2 && Math.abs(lz) < I.hd - 0.1 && P.pos.y < I.g.position.y + 3;
+      if (inside !== I.inside) { I.inside = inside; for (const r of I.roofs) r.visible = !inside; }
+    }
+    I.lamp.intensity = I.inner.visible ? (I.inside ? 1.6 + night * 2.4 : night * 2.6) : 0;
+  }
+}
 // fences, ties etc. are gathered into instanced meshes
 export const inst = { post: [], rail: [], tie: [] };
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler();
@@ -341,7 +413,7 @@ export function prop(scene, kind, x, z, ry = 0) {
     for (let i = 0; i < 7; i++) box(0.06, 1.6, 0.06, 0x2a2a2a, -0.9 + (i % 2) * 1.8, 1.95, -1.8 + Math.floor(i / 2) * 1.2, g);
     box(2, 0.08, 4, 0x2a2a2a, 0, 2.75, 0, g); addObst(x, z, 1.8, 3);
   }
-  if (kind === 'lamp') { box(0.12, 3.2, 0.12, 0x2f2a25, 0, 1.6, 0, g); box(0.35, 0.45, 0.35, 0, 0, 3.2, 0, g, windowMat); addObst(x, z, 0.2, 3); }
+  if (kind === 'lamp') { box(0.12, 3.2, 0.12, 0x2f2a25, 0, 1.6, 0, g); box(0.35, 0.45, 0.35, 0, 0, 3.2, 0, g, windowMat); addObst(x, z, 0.2, 3); const l = vlight(0xffb46a, 0, 17, 1.4); l.position.set(0, 3.1, 0); g.add(l); lamps.push(l); }
   if (kind === 'signpost') { box(0.14, 2.4, 0.14, 0x4a3a2c, 0, 1.2, 0, g); }
   return g;
 }
@@ -566,9 +638,12 @@ export function buildWorld(scene, quality) {
   return { terrain };
 }
 
+export const lamps = [];
 export function animateWorld(dt, night) {
   const t = G.time;
-  windowMat.emissiveIntensity = night * 1.4;
+  windowMat.emissiveIntensity = night * 1.6;
+  const lk = Math.max(0, night - 0.2) * 1.25 * 6; for (const l of lamps) l.intensity = lk;
+  updateInteriors(dt, night);
   if (G.saloonLight) G.saloonLight.intensity = night * 12;
   for (const f of fires) {
     const k = 0.85 + Math.sin(t * 13 + f.x) * 0.08 + Math.sin(t * 29 + f.z) * 0.06;

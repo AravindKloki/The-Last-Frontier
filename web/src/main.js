@@ -31,19 +31,21 @@ const SAVE = 'tlf_save_v1', SET = 'tlf_settings_v1';
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
 // phones and tablets start on low graphics (they can raise it in Settings); desktops keep the default
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
-Object.assign(G.settings, { difficulty: 'normal', lang: 'ta' }, phone ? { quality: 'low' } : {}, store.get(SET) || {});
+// weak hardware (few cores or little memory) starts on Low too; players can still raise it in Settings
+const weak = phone || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+Object.assign(G.settings, { difficulty: 'normal', lang: 'ta' }, weak ? { quality: 'low' } : {}, store.get(SET) || {});
 document.documentElement.lang = G.settings.lang;
 G.after = []; G.entState = {}; G.props = []; G.env = env;
 G.hasSave = () => !!store.get(SAVE);
 
 const loading = document.getElementById('loading'), bar = document.getElementById('lbar');
 const canvas = document.getElementById('c');
-let renderer, scene, camera;
+let renderer, scene, camera, prBase = 1, prScale = 1, frAvg = 16, drsT = 4;
 
 function boot() {
   const q = G.settings.quality;
   renderer = new THREE.WebGLRenderer({ canvas, antialias: q !== 'low', powerPreference: 'high-performance' }); G.renderer = renderer;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, q === 'high' ? 2 : q === 'medium' ? 1.5 : 1));
+  prBase = Math.min(devicePixelRatio, q === 'high' ? 2 : q === 'medium' ? 1.5 : 1); renderer.setPixelRatio(prBase);
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = q !== 'low'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -179,6 +181,13 @@ function loop(now) {
   const rdt = Math.min((now - last) / 1000, 0.05); last = now;
   const dt = rdt * G.timeScale;
   updatePad(rdt);
+  // dynamic resolution: slow frames lower the render scale step by step, fast ones win it back
+  frAvg += (rdt * 1000 - frAvg) * 0.05;
+  if (G.mode === 'play' && (drsT -= rdt) <= 0) {
+    drsT = 1.5; const floor = G.settings.quality === 'low' ? 0.5 : 0.65;
+    const next = frAvg > 26 ? Math.max(floor, prScale - 0.1) : frAvg < 18 ? Math.min(1, prScale + 0.05) : prScale;
+    if (Math.abs(next - prScale) > 0.01) { prScale = next; renderer.setPixelRatio(prBase * prScale); renderer.setSize(innerWidth, innerHeight); }
+  }
   const live = G.mode === 'play' || G.mode === 'dialogue';
   if (live) {
     G.time += dt;
@@ -210,6 +219,7 @@ function loop(now) {
   }
   if (G.filmOn) { updateAudio(rdt, { combat: false, mode: G.mode, night: env.night, pos: P.pos, rain: 0, speed: 0, altitude: P.pos.y, inTown: false }); clearTapsSoft(); return; }
   if (G.mode !== 'menu' && G.mode !== 'panel' && G.mode !== 'doc') updateEnv(live ? dt : rdt * 0.4);
+  renderer.toneMappingExposure = 1.05 + env.night * 0.5; // eyes adjust to the dark
   animateWorld(rdt, env.night); updateLanterns(env.night, G.time, P.model, G.lanternOff);
   updateFx(dt);
   updateAudio(rdt, { combat, mode: G.mode, night: env.night, pos: P.pos, rain: env.rain, speed: P.speed, altitude: P.pos.y, inTown: Math.hypot(P.pos.x, P.pos.z) < 90 });

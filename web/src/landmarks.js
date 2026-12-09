@@ -247,7 +247,8 @@ function ward() {
   const lamp = pbox(0.25, 0.3, 0.25, 0xffb050, 0.7, 1, 0.7, h); lamp.material = new THREE.MeshBasicMaterial({ color: 0xffb050 });
   site.build = async () => {
     const m = await farFirst(site, 'lowerward', {});
-    m.position.set(L.x, base + 3.5, L.z); m.rotation.y = 0.35; scene.add(m);
+    const k = 1.45, zb = L.z - 45; // larger and set back up the slope so the tenements read at human scale from the city
+    m.scale.setScalar(k); m.position.set(L.x, terrainAt(L.x, zb) + 3.5 * k + 16, zb); m.rotation.y = 0.35; scene.add(m);
     return m;
   };
   site.enter = () => { if (!G.flags.saw_ward) { G.flags.saw_ward = true; G.ui.subtitle("Elias: The Stacks. So that's where Saint Creek keeps the people who build its lights, piled up the mountain like crates.", 6); } };
@@ -262,7 +263,7 @@ function ward() {
 export function updateLandmarks(dt) {
   // unlit scans follow the real light: full only with the sun well up, dimming through dusk into night
   const sunUp = THREE.MathUtils.smoothstep(env.sunDir.y, -0.05, 0.45);
-  U.lit.value = THREE.MathUtils.lerp(0.2, 0.92, sunUp) * (1 - env.night * 0.25) * (1 - env.cloud * 0.18 - env.rain * 0.1);
+  U.lit.value = THREE.MathUtils.lerp(0.36, 0.92, sunUp) * (1 - env.night * 0.15) * (1 - env.cloud * 0.18 - env.rain * 0.1);
   if (waterMesh?.material.isMeshStandardMaterial) waterMesh.material.envMapIntensity = 0.9 * (1 - 0.85 * env.night) * (1 - env.cloud * 0.3);
   const P = G.player?.pos; if (!P) return;
   for (const s of sites) {

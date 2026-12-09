@@ -443,5 +443,6 @@ function updateCamera(dt) {
   const base = G.settings.fov, sprintF = (P.sprinting || H.gait >= 4 && P.mounted) ? 8 : 0;
   const fov = rifleAim ? 34 : lerp(base + sprintF, base - 12, P.aim) - (P.focusOn ? 6 : 0);
   camera.fov = damp(camera.fov, fov, 8, dt); camera.updateProjectionMatrix();
+  if (G.camOverride) { camera.position.copy(G.camOverride.pos); camera.lookAt(G.camOverride.look); } // debug/photo views
 }
 export const isAimingRifle = () => P.weapon === 'rifle' && P.aim > 0.8;

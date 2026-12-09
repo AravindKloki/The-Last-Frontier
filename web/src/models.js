@@ -32,8 +32,8 @@ export function updateLanterns(night, t, player, playerOff) {
     L.g.visible = !!lit;
     if (!lit) { L.lamp.intensity = 0; continue; }
     const mine = L.root === player;
-    L.lamp.intensity = (mine ? 3.2 : 1.8) * k * (0.9 + 0.1 * Math.sin(t * 13 + i) * Math.sin(t * 7.3 + i * 2));
-    L.lamp.distance = mine ? 16 : 11;
+    L.lamp.intensity = (mine ? 5 : 2.6) * k * (0.9 + 0.1 * Math.sin(t * 13 + i) * Math.sin(t * 7.3 + i * 2));
+    L.lamp.distance = mine ? 22 : 13;
     L.lan.rotation.x = Math.sin(r.phase * 2) * 0.22 * Math.min(1, r.sp / 3); L.lan.rotation.z = Math.sin(r.phase) * 0.1 * Math.min(1, r.sp / 3);
   }
 }
@@ -148,6 +148,20 @@ export function animHuman(root, dt, s) {
   }
   if (s.reload > 0) { const k = Math.sin(clamp(s.reload, 0, 1) * Math.PI); ra = lerp(ra, -0.9, k); re = lerp(re, -0.9, k); la = lerp(la, -0.8, k); le = lerp(le, -1.3, k); lz = lerp(lz, -0.3, k); }
   if (s.melee > 0) { const k = Math.sin(s.melee * Math.PI); ra = -1.4 - k * 1.2; re = -0.3; rz = -k * 0.6; }
+  // idle pastimes (entities.js picks them); they fade out as soon as the character moves
+  const ik = s.idle && !s.weapon && !s.mounted ? clamp(1 - sp / 0.6, 0, 1) : 0;
+  if (ik > 0) {
+    const T = r.t, g = s.idle; let a = [la, ra, le, re, lz, rz];
+    if (g === 'talk') a = [-0.25 + Math.sin(T * 2.3) * 0.12, -0.55 + Math.sin(T * 3.1) * 0.3, -0.9 + Math.sin(T * 2.7) * 0.25, -1.25 + Math.sin(T * 4.3) * 0.35, 0.12, -0.2 - Math.max(0, Math.sin(T * 1.7)) * 0.25];
+    else if (g === 'listen') a = [0.05, 0.05, -0.25, -0.25, 0.08, -0.08];
+    else if (g === 'arms') a = [-0.3, -0.3, -1.35, -1.35, -0.5, 0.5];
+    else if (g === 'hips') a = [0.42, 0.42, -0.55, -0.55, -0.12, 0.12]; // hands clasped behind the back
+    else if (g === 'scratch') a = [0.02, -2.55, -0.2, -2.05 + Math.sin(T * 11) * 0.12, 0.06, -0.38];
+    else if (g === 'work') a = [-0.7, -1.1 + Math.sin(T * 5.5) * 0.65, -1.1, -0.9, 0.1, -0.12];
+    else if (g === 'wave') a = [0.03, -2.75, -0.2, -0.5 + Math.sin(T * 10) * 0.45, 0.06, -0.45 + Math.sin(T * 10) * 0.15];
+    la = lerp(la, a[0], ik); ra = lerp(ra, a[1], ik); le = lerp(le, a[2], ik); re = lerp(re, a[3], ik); lz = lerp(lz, a[4], ik); rz = lerp(rz, a[5], ik);
+    if (g === 'work') r.spine.rotation.x = lerp(r.spine.rotation.x, 0.32 + Math.sin(T * 5.5) * 0.05, ik);
+  }
   if (s.surrender) { la = ra = -Math.PI + 0.25; le = re = -0.3; lz = 0.25; rz = -0.25; }
   if (s.injured) { la = -0.5; ra = -0.6; le = re = -1.4; }
   if (down) { la = -0.4; ra = -2.6; le = re = -0.2; lz = 0.6; }
