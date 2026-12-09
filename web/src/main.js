@@ -12,6 +12,7 @@ import { initChapter2, updateChapter2, syncWorld, chapter2Summary } from './chap
 import { initEaster, updateEaster, getEnvMap } from './easter.js';
 import { initSetpieces, updateSetpieces } from './setpieces.js';
 import { initLandmarks, updateLandmarks } from './landmarks.js';
+import { initScenery, updateScenery } from './scenery.js';
 import { loadCharacters } from './characters.js';
 import { initUI, updateHUD, showMenu, hideMenu, openPanel, closePanel, closeDoc, dialogueKey, subtitle } from './ui.js';
 
@@ -63,7 +64,7 @@ function buildProps() {
   add(PROPS.villageRail, 'Take the handcar to Old Pine Station', () => P.fastTravel('station'), () => G.flags.station_open, 3);
   initChapter2();
   initEaster(scene, renderer);
-  initSetpieces(scene, getEnvMap()); initLandmarks(scene, getEnvMap());
+  initSetpieces(scene, getEnvMap()); initLandmarks(scene, getEnvMap()); initScenery(scene);
   G.chapterSummary = (n) => (n === 2 ? chapter2Summary() : G.storySummary?.(n));
 }
 
@@ -167,7 +168,7 @@ function loop(now) {
     updateQuests(dt);
     updateChapter2(dt);
     updateEaster(dt);
-    updateSetpieces(); updateLandmarks(dt);
+    updateSetpieces(); updateLandmarks(dt); updateScenery(rdt, camera);
     if (G.mode === 'play' && G.after.length && !G.dlg) runAfter();
     if ((discT -= rdt) <= 0) {
       discT = 0.5;

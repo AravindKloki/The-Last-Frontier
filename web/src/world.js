@@ -102,6 +102,23 @@ export const roadDist = (x, z) => polyDist(x, z, ROAD_SEGS);
 export const riverDist = (x, z) => polyDist(x, z, RIVER_SEGS);
 export const canyonDist = (x, z) => polyDist(x, z, CANYON_SEGS);
 export const gullyDist = (x, z) => polyDist(x, z, GULLY_SEGS);
+// road/river crossings get a real bridge: the river keeps its channel and a deck (overlay, see scenery.js) spans it
+export const BRIDGES = [];
+for (const r of ROADS) for (let i = 0; i < r.length - 1; i++) {
+  const [a, b] = [r[i], r[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); let prev = Infinity, best = null;
+  for (let d = 0; d <= L; d += 1) {
+    const x = a[0] + (b[0] - a[0]) * (d / L), z = a[1] + (b[1] - a[1]) * (d / L), rd = riverDist(x, z);
+    if (rd < 6 && (!best || rd < best.rd)) best = { x, z, rd, dx: (b[0] - a[0]) / L, dz: (b[1] - a[1]) / L };
+    if (rd >= 6 && prev < 6 && best) { if (!BRIDGES.some((o) => Math.hypot(o.x - best.x, o.z - best.z) < 60)) BRIDGES.push({ ...best, half: 36 }); best = null; }
+    prev = rd;
+  }
+  if (best && !BRIDGES.some((o) => Math.hypot(o.x - best.x, o.z - best.z) < 60)) BRIDGES.push({ ...best, half: 36 });
+}
+// position relative to a bridge: along the road and across it
+export function bridgeLocal(x, z) {
+  for (const B of BRIDGES) { const ux = x - B.x, uz = z - B.z, al = ux * B.dx + uz * B.dz, ac = -ux * B.dz + uz * B.dx; if (Math.abs(al) < B.half + 14 && Math.abs(ac) < 14) return { B, al, ac }; }
+  return null;
+}
 // corridor half-width: the canyon opens into a wide box at the depot end
 const canyonW = (x, z) => 9 + 11 * (1 - smoothstep(14, 34, Math.hypot(x - 466, z + 370)));
 
@@ -130,7 +147,11 @@ function rawHeight(x, z) {
   }
   if (sw > 0) h = lerp(h, sh, sw);
   const dd = roadDist(x, z);
-  if (dd < 12) { const t = sw > 0 ? lerp(roadH(x, z), sh, sw) : roadH(x, z); h = lerp(h, t, 1 - smoothstep(3.5, 12, dd)); }
+  if (dd < 12) {
+    const t = sw > 0 ? lerp(roadH(x, z), sh, sw) : roadH(x, z); let w = 1 - smoothstep(3.5, 12, dd);
+    const bl = bridgeLocal(x, z); if (bl) w *= smoothstep(bl.B.half - 6, bl.B.half + 4, Math.abs(bl.al)); // leave the channel open under the deck
+    h = lerp(h, t, w);
+  }
   // dry wash under Coyote Trestle, cut after the rail bed so the bridge has something to span
   const gd = gullyDist(x, z); if (gd < 18) h = Math.max(h - (1 - smoothstep(4, 17, gd)) * 11, Math.min(h, 0.8));
   // Diablo Canyon: sheer walls raised either side of a flat corridor
@@ -289,6 +310,7 @@ export function fence(pts, gaps = []) {
 export const fires = [];
 let waterTex = null;
 export let waterMesh = null;
+export const SCN = {}; // instanced vegetation/rocks handed to scenery.js for model swaps
 export function campfire(scene, x, z, light = true) {
   const y = heightAt(x, z), g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
   for (let i = 0; i < 4; i++) { const l = box(0.16, 0.16, 1.1, 0x3a2716, 0, 0.12, 0, g); l.rotation.y = (i * Math.PI) / 4; }
@@ -380,12 +402,13 @@ export function buildWorld(scene, quality) {
     const cc = new THREE.Color();
     const frost = new THREE.Color(0xe8eef2);
     list.forEach((t, i) => { fn(t); m.setMatrixAt(i, _m.compose(_p, _q.identity(), _s)); cc.set(color).offsetHSL((t.t - 0.5) * 0.04, 0, (t.t - 0.5) * 0.12); if (kind === 'leaf' && ((t.z > 385 && t.x < 100) || Math.hypot(t.x + 36, t.z - 392) < 90)) cc.lerp(frost, 0.5); m.setColorAt(i, cc); });
-    scene.add(m);
+    scene.add(m); return m;
   };
-  mk(new THREE.CylinderGeometry(0.16, 0.28, 1, 6), 0x4a3524, pines, (t) => { _p.set(t.x, t.h + t.s * 1.2, t.z); _s.set(t.s, t.s * 2.4, t.s); }, 'bark');
-  mk(new THREE.ConeGeometry(1.7, 5.5, 7), 0x2f4a2c, pines, (t) => { _p.set(t.x, t.h + t.s * 4.6, t.z); _s.set(t.s, t.s * (1 + t.t * 0.4), t.s); }, 'leaf');
-  mk(new THREE.CylinderGeometry(0.2, 0.32, 1, 6), 0x55402c, broads, (t) => { _p.set(t.x, t.h + t.s * 1.6, t.z); _s.set(t.s, t.s * 3.2, t.s); }, 'bark');
-  mk(new THREE.IcosahedronGeometry(2.3, 1), 0x4f6a2e, broads, (t) => { _p.set(t.x, t.h + t.s * 4.4, t.z); _s.set(t.s * 1.1, t.s * 0.9, t.s * 1.1); }, 'leaf');
+  SCN.pines = pines; SCN.broads = broads; SCN.pineM = []; SCN.broadM = [];
+  SCN.pineM.push(mk(new THREE.CylinderGeometry(0.16, 0.28, 1, 6), 0x4a3524, pines, (t) => { _p.set(t.x, t.h + t.s * 1.2, t.z); _s.set(t.s, t.s * 2.4, t.s); }, 'bark'));
+  SCN.pineM.push(mk(new THREE.ConeGeometry(1.7, 5.5, 7), 0x2f4a2c, pines, (t) => { _p.set(t.x, t.h + t.s * 4.6, t.z); _s.set(t.s, t.s * (1 + t.t * 0.4), t.s); }, 'leaf'));
+  SCN.broadM.push(mk(new THREE.CylinderGeometry(0.2, 0.32, 1, 6), 0x55402c, broads, (t) => { _p.set(t.x, t.h + t.s * 1.6, t.z); _s.set(t.s, t.s * 3.2, t.s); }, 'bark'));
+  SCN.broadM.push(mk(new THREE.IcosahedronGeometry(2.3, 1), 0x4f6a2e, broads, (t) => { _p.set(t.x, t.h + t.s * 4.4, t.z); _s.set(t.s * 1.1, t.s * 0.9, t.s * 1.1); }, 'leaf'));
   for (const t of trees) addObst(t.x, t.z, 0.35 * t.s + 0.1, 6 * t.s);
   // rocks (gulch gets a ring of boulders with a west-facing mouth)
   const rocks = [];
