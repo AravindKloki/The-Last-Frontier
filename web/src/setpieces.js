@@ -69,6 +69,18 @@ export function initSetpieces(sc, env) {
     const P = G.player; P.hp = Math.min(P.maxHp || 100, P.hp + 40); P.cold = 0; G.ui.toast('Warmed through by the stove'); G.ui.subtitle("Elias: Somebody left kindling and a tin of coffee. Trapper's courtesy.", 4.5);
   } });
 
+  // the hillside cabin is a place to sleep; the creek cabin hides a trapper's cache
+  const doorOf = (x, z, ry) => new THREE.Vector3(x + Math.sin(ry) * 7, heightAt(x + Math.sin(ry) * 7, z + Math.cos(ry) * 7), z + Math.cos(ry) * 7);
+  PROPS.cabinBed = doorOf(-136, 476, -1.9); PROPS.cabinCache = doorOf(-70, 346, 2.6);
+  G.props.push({ pos: PROPS.cabinBed, label: 'Sleep in the hillside cabin until dawn', r: 3, can: () => !!sites[2].root && G.mode === 'play', use: () => {
+    import('./env.js').then(({ env }) => { const P = G.player; P.hp = P.maxHp || 100; P.cold = 0; P.stamina = 100; env.hour = 6.2; G.ui.toast('Slept until dawn'); G.ui.subtitle('Elias: A dry bunk and a door that latches. First real sleep since I crossed the ridge.', 5); });
+  } });
+  G.props.push({ pos: PROPS.cabinCache, label: 'Search the trapper\'s cache', r: 3, can: () => !!sites[3].root && !G.flags.cabin_cache, use: () => {
+    G.flags.cabin_cache = true; sfx('ui');
+    import('./quests.js').then(({ act }) => act([['ammo', 'revolver', 12], ['ammo', 'rifle', 6], ['item', 'beans', 2], ['item', 'tonic', 1]]));
+    G.ui.subtitle('Elias: Under the floorboards. Cartridges, beans, a tonic. Whoever left this meant it for the next traveller.', 5);
+  } });
+
   G.setpieces = sites; // handy for debugging in the console
   // ---- training kit, instanced everywhere ----
   load('training').then((g) => buildKit(g.scene), () => {});
@@ -140,6 +152,11 @@ function buildKit(src) {
 }
 
 const TA_SET = {
+  'Sleep in the hillside cabin until dawn': 'மலைச்சரிவுக் குடிசையில் விடியும் வரை தூங்கு',
+  "Search the trapper's cache": 'வேட்டைக்காரனின் ஒளிப்பிடத்தைத் தேடு',
+  'Slept until dawn': 'விடியும் வரை தூங்கினாய்',
+  'Elias: A dry bunk and a door that latches. First real sleep since I crossed the ridge.': 'எலியாஸ்: காய்ஞ்ச படுக்கை, தாழ்ப்பாள் போடுற கதவு. மலையைத் தாண்டினதுக்கப்புறம் இதுதான் நிஜமான தூக்கம்.',
+  'Elias: Under the floorboards. Cartridges, beans, a tonic. Whoever left this meant it for the next traveller.': 'எலியாஸ்: பலகைக்கு அடியில. தோட்டாக்கள், பீன்ஸ், ஒரு டானிக். இதை வெச்சவன், அடுத்து வர்ற பயணிக்காகத்தான் வெச்சிருக்கான்.',
   'Elias: Nobody answers. The monks who kept the dawn here are long gone... but somebody swept these steps.': 'எலியாஸ்: யாரும் பதில் சொல்லலை. இங்கே விடியலைக் காத்த துறவிகள் போய் ரொம்ப நாளாச்சு... ஆனா யாரோ இந்தப் படிகளைக் கூட்டியிருக்காங்க.',
   'The bell rolls out over the hills. Nobody comes.': 'மணியோசை மலைகளைத் தாண்டி உருளுது. யாரும் வரலை.',
   "Elias: Somebody left kindling and a tin of coffee. Trapper's courtesy.": 'எலியாஸ்: யாரோ விறகும் ஒரு டப்பா காபியும் விட்டுப் போயிருக்காங்க. வேட்டைக்காரங்களோட மரியாதை.',

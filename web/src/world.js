@@ -42,18 +42,20 @@ export const LOC = {
   fort: { name: 'Fort Blackwell', x: 380, z: 418, r: 26, kind: 'fort' },
   dustfall: { name: 'Dustfall Facility', x: 472, z: 452, r: 34, kind: 'ruin' },
   // places built from imported models (setpieces.js)
-  temple: { name: 'Sunrise Monastery', x: 458, z: 118, r: 40, kind: 'ruin', noFlat: true },
+  temple: { name: 'Sunrise Monastery', x: 458, z: 118, r: 56, kind: 'ruin' }, // a terrace cut into the hillside for the crag to stand on
   trapper: { name: "Trapper's Cabin", x: -206, z: 392, r: 14, kind: 'ruin' },
   drill: { name: 'Ashford Drill Yard', x: -130, z: -365, r: 24, kind: 'ruin' },
   // landmarks built from photo-scanned models (landmarks.js)
   reservoir: { name: 'Mercy Reservoir', x: 15, z: -262, r: 46, kind: 'ruin', noFlat: true },
-  fortress: { name: 'The Forgotten Fortress', x: -400, z: 446, r: 64, kind: 'fort' },
+  fortress: { name: 'The Forgotten Fortress', x: -400, z: 446, r: 96, kind: 'fort', flatH: 48 }, // raised on its own mesa, not sunk in a bowl
   eagle: { name: "Eagle's Rest", x: -480, z: -96, r: 15, kind: 'camp' }, // the Gathering's camp on a ledge facing the crag village
   eagleLift: { name: 'Eagle Lift', x: -398, z: -96, r: 6, hidden: true, noFlat: true },
   ward: { name: 'The Stacks', x: -310, z: -612, r: 64, hidden: true }, // tenements on the mountainside above Saint Creek, seen from the city
   // hidden places for the easter eggs (flattened, never announced)
   garage: { name: 'Old Highway Garage', x: -402, z: 30, r: 14, hidden: true },
   terem: { name: 'The Snow Palace', x: -36, z: 392, r: 24, hidden: true },
+  cabin2: { name: 'Hillside cabin', x: -136, z: 476, r: 12, hidden: true }, // pads for the log cabins on the slopes
+  cabin3: { name: 'Creek cabin', x: -70, z: 346, r: 12, hidden: true },
 };
 export const RAIL_Z = 206, RAIL_X0 = 120, RAIL_X1 = 452;
 export const GULLY = [[350, 110], [360, 206], [367, 300]];
@@ -131,7 +133,7 @@ function baseH(x, z) {
   return h;
 }
 const roadH = (x, z) => (baseH(x, z) + baseH(x + 18, z) + baseH(x - 18, z) + baseH(x, z + 18) + baseH(x, z - 18)) / 5;
-const FLATS = Object.values(LOC).filter((l) => l.r > 0 && !l.noFlat).map((l) => ({ ...l, h: roadH(l.x, l.z) }));
+const FLATS = Object.values(LOC).filter((l) => l.r > 0 && !l.noFlat).map((l) => ({ ...l, h: l.flatH ?? roadH(l.x, l.z) }));
 
 function rawHeight(x, z) {
   let h = baseH(x, z);

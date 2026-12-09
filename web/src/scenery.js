@@ -215,6 +215,9 @@ function initGrass() {
 }
 const _gc = new THREE.Color(), _gs = new THREE.Vector3(), _gq = new THREE.Quaternion(), _ge = new THREE.Euler(), _gp = new THREE.Vector3(), _gm = new THREE.Matrix4();
 const ghash = (i, j, k) => { let h = Math.imul(i * 73856093 ^ j * 19349663 ^ k * 83492791, 2654435761) >>> 0; return (h % 10000) / 10000; };
+const ss = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+// how snowy the ground is (matches the terrain colouring in world.js): no grass on snow
+const snowK = (x, z, h) => Math.max(ss(85, 110, h), z > 370 && x < 110 ? ss(370, 425, z) * (1 - ss(40, 110, x)) : 0, 1 - ss(55, 95, Math.hypot(x + 36, z - 392)));
 const townNear = (x, z) => { for (const k in LOC) { const l = LOC[k]; if (l.r > 0 && !l.hidden && (x - l.x) ** 2 + (z - l.z) ** 2 < (l.r * 0.75) ** 2) return true; } return false; };
 function rebuildGrass(cx, cz) {
   const g = grass, st = g.step, R2 = g.R * g.R, i0 = Math.floor((cx - g.R) / st), i1 = Math.ceil((cx + g.R) / st), j0 = Math.floor((cz - g.R) / st), j1 = Math.ceil((cz + g.R) / st);
@@ -225,7 +228,7 @@ function rebuildGrass(cx, cz) {
     const dry = x > 120 && z < -60;
     if (dry && ghash(i, j, 3) < 0.7) continue;
     const t = terrainAt(x, z), h = heightAt(x, z);
-    if (h - t > 0.25 || t < WATER_Y + 0.5 || t > 78 || roadDist(x, z) < 3.4 || riverDist(x, z) < 3 || (frosty({ x, z }) && t > 20) || townNear(x, z)) continue;
+    if (h - t > 0.25 || t < WATER_Y + 0.5 || t > 78 || roadDist(x, z) < 3.4 || riverDist(x, z) < 3 || townNear(x, z) || snowK(x, z, t) > 0.25 + ghash(i, j, 6) * 0.3) continue;
     const r = ghash(i, j, 4), sc = 0.55 + r * 0.45; // knee-high at most
     _gq.setFromEuler(_ge.set(0, r * 40, 0));
     g.im.setMatrixAt(c, _gm.compose(_gp.set(x, h - 0.03, z), _gq, _gs.set(sc, sc * (0.65 + ghash(i, j, 5) * 0.5), sc)));
