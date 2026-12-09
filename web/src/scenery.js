@@ -176,7 +176,72 @@ function bridges(src) {
   G.bridgeSpots = BRIDGES;
 }
 
+// ---- grass ----
+// A field of grass clumps that follows the camera: a jittered grid inside a circle, rebuilt whenever the camera has moved
+// a few metres. Blades sway in the wind in the vertex shader. Roads, water, rock, snow, town streets and building
+// floors stay bare; the dry red country gets sparse straw-coloured grass.
+const GRASS_Q = { low: [3000, 34], medium: [6000, 46], high: [9000, 58], ultra: [12000, 66] };
+let grass = null;
+function grassGeo() {
+  const pos = [], col = [], base = new THREE.Color(0x3c5a22), tip = new THREE.Color(0xb6c26a);
+  for (let b = 0; b < 6; b++) {
+    const a = (b / 6) * Math.PI * 2 + b, r = 0.05 + (b % 3) * 0.06, x = Math.cos(a) * r, z = Math.sin(a) * r, h = 0.45 + ((b * 37) % 10) / 22, w = 0.045;
+    const lx = Math.cos(a + 1.3) * 0.12, lz = Math.sin(a + 1.3) * 0.12; // lean
+    const px = -Math.sin(a) * w, pz = Math.cos(a) * w;
+    pos.push(x - px, 0, z - pz, x + px, 0, z + pz, x + lx, h, z + lz);
+    col.push(base.r, base.g, base.b, base.r, base.g, base.b, tip.r, tip.g, tip.b);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals(); return g;
+}
+function initGrass() {
+  const [n, R] = GRASS_Q[G.settings?.quality] || GRASS_Q.medium;
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const uT = { value: 0 };
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uGrassT = uT;
+    sh.vertexShader = 'uniform float uGrassT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+      float gw = instanceMatrix[3].x * 0.21 + instanceMatrix[3].z * 0.17;
+      transformed.x += position.y * position.y * (0.22 * sin(uGrassT * 1.6 + gw) + 0.08 * sin(uGrassT * 3.7 + gw * 2.3));
+      transformed.z += position.y * position.y * 0.12 * sin(uGrassT * 1.3 + gw * 1.7);
+      #endif`);
+  };
+  const im = new THREE.InstancedMesh(grassGeo(), m, n); im.count = 0; im.frustumCulled = false; im.receiveShadow = true;
+  im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+  scene.add(im);
+  grass = { im, n, R, uT, cx: 1e9, cz: 1e9, step: R * Math.sqrt(Math.PI / n) };
+}
+const _gc = new THREE.Color(), _gs = new THREE.Vector3(), _gq = new THREE.Quaternion(), _ge = new THREE.Euler(), _gp = new THREE.Vector3(), _gm = new THREE.Matrix4();
+const ghash = (i, j, k) => { let h = Math.imul(i * 73856093 ^ j * 19349663 ^ k * 83492791, 2654435761) >>> 0; return (h % 10000) / 10000; };
+const townNear = (x, z) => { for (const k in LOC) { const l = LOC[k]; if (l.r > 0 && !l.hidden && (x - l.x) ** 2 + (z - l.z) ** 2 < (l.r * 0.75) ** 2) return true; } return false; };
+function rebuildGrass(cx, cz) {
+  const g = grass, st = g.step, R2 = g.R * g.R, i0 = Math.floor((cx - g.R) / st), i1 = Math.ceil((cx + g.R) / st), j0 = Math.floor((cz - g.R) / st), j1 = Math.ceil((cz + g.R) / st);
+  let c = 0;
+  for (let j = j0; j <= j1 && c < g.n; j++) for (let i = i0; i <= i1 && c < g.n; i++) {
+    const x = (i + ghash(i, j, 1)) * st, z = (j + ghash(i, j, 2)) * st;
+    if ((x - cx) ** 2 + (z - cz) ** 2 > R2) continue;
+    const dry = x > 120 && z < -60;
+    if (dry && ghash(i, j, 3) < 0.7) continue;
+    const t = terrainAt(x, z), h = heightAt(x, z);
+    if (h - t > 0.25 || t < WATER_Y + 0.5 || t > 78 || roadDist(x, z) < 3.4 || riverDist(x, z) < 3 || (frosty({ x, z }) && t > 20) || townNear(x, z)) continue;
+    const r = ghash(i, j, 4), sc = 0.55 + r * 0.45; // knee-high at most
+    _gq.setFromEuler(_ge.set(0, r * 40, 0));
+    g.im.setMatrixAt(c, _gm.compose(_gp.set(x, h - 0.03, z), _gq, _gs.set(sc, sc * (0.65 + ghash(i, j, 5) * 0.5), sc)));
+    _gc.setHSL(dry ? 0.12 : 0.2 + r * 0.05, dry ? 0.35 : 0.45, dry ? 0.62 : 0.42 + r * 0.16);
+    g.im.setColorAt(c, _gc); c++;
+  }
+  g.im.count = c; g.im.instanceMatrix.needsUpdate = true; g.im.instanceColor.needsUpdate = true; g.cx = cx; g.cz = cz;
+}
+
 export function updateScenery(dt, cam) {
+  if (!grass && scene) initGrass();
+  if (grass) {
+    grass.uT.value += dt;
+    const x = cam.position.x, z = cam.position.z;
+    if ((x - grass.cx) ** 2 + (z - grass.cz) ** 2 > (grass.R * 0.18) ** 2) rebuildGrass(x, z);
+  }
   if (!sets.length) return;
   timer -= dt; if (timer > 0) return; timer = 0.6;
   for (const { s, R } of sets) refresh(s, cam.position.x, cam.position.z, R);

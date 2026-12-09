@@ -390,9 +390,10 @@ export function buildWorld(scene, quality) {
   const R = rng(1234), near = (x, z, pad) => Object.values(LOC).some((l) => l.r > 0 && Math.hypot(x - l.x, z - l.z) < l.r + pad);
   // trees
   const trees = [];
-  for (let i = 0; i < 14000 && trees.length < (quality === 'low' ? 1400 : 2600); i++) {
+  for (let i = 0; i < 40000 && trees.length < (quality === 'low' ? 2600 : 5200); i++) { // dense woods where the forest noise says so, open prairie elsewhere
     const x = (R() * 2 - 1) * 560, z = (R() * 2 - 1) * 560, f = fbm(x * 0.006 + 50, z * 0.006, 3);
-    if (f < -0.02 && R() > 0.04) continue;
+    if (f < -0.02 && R() > 0.03) continue;
+    if (f < 0.12 && R() < 0.35) continue; // forest edges thin out; the forest heart stays thick
     if (roadDist(x, z) < 9 || riverDist(x, z) < 26 || near(x, z, 14) || canyonDist(x, z) < 22 || gullyDist(x, z) < 14) continue;
     const h = heightAt(x, z); if (h > 118 || slopeAt(x, z) > 0.9) continue;
     trees.push({ x, z, h, s: 0.8 + R() * 0.7, pine: h > 40 || f > 0.22 || R() < 0.3, t: R() });
