@@ -1,0 +1,75 @@
+// Voice-over through the browser's speech engine (Web Speech API).
+// Every speaker gets a stable voice profile (voice pick, pitch, rate) so a character always sounds the same.
+// Tamil lines use a ta-IN voice when the device has one (Edge "Pallavi/Valluvar Natural", Android Google Tamil);
+// otherwise, with voice "auto", the English source line is read by an English voice while Tamil subtitles stay on screen.
+import { G } from './util.js';
+
+const S = window.speechSynthesis;
+let voices = [];
+const load = () => { voices = S ? S.getVoices() : []; };
+if (S) { load(); S.addEventListener?.('voiceschanged', load); }
+
+const FEMALE = /mae|ruth|martha|evelyn|nora|lena|sara|rosa|ada|ella|widow|woman|girl|daughter|mother|nurse|elder lin|clara|ivy|june|maya|oracle/i;
+const OLD = /doc|abe|elder|old|hollis|ashford|colonel|quartermaster|trapper|monk/i;
+const KID = /boy|kid|child/i;
+// hand-tuned leads; everybody else gets a profile from a hash of the name
+const LEADS = {
+  elias: { g: 'm', pitch: 0.82, rate: 0.98, slot: 0 },
+  daniel: { g: 'm', pitch: 0.95, rate: 1.0, slot: 1 },
+  ross: { g: 'm', pitch: 0.7, rate: 0.9, slot: 2 },
+  mae: { g: 'f', pitch: 1.15, rate: 1.04, slot: 0 },
+  ruth: { g: 'f', pitch: 1.0, rate: 0.95, slot: 1 },
+  doc: { g: 'm', pitch: 0.88, rate: 0.88, slot: 3 },
+  cole: { g: 'm', pitch: 0.6, rate: 0.95, slot: 1 },
+  crane: { g: 'm', pitch: 0.75, rate: 1.05, slot: 2 },
+  oracle: { g: 'f', pitch: 0.55, rate: 0.85, slot: 0 },
+};
+const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+function profile(who) {
+  const key = (who || '').toLowerCase().replace(/[^a-z ]/g, '').trim();
+  for (const k in LEADS) if (key === k || key.split(' ').includes(k)) return LEADS[k];
+  const h = hash(key);
+  const g = FEMALE.test(key) ? 'f' : 'm';
+  let pitch = g === 'f' ? 1.05 + (h % 30) / 100 : 0.72 + (h % 30) / 100, rate = 0.92 + ((h >> 5) % 16) / 100;
+  if (OLD.test(key)) { pitch -= 0.1; rate -= 0.08; }
+  if (KID.test(key)) { pitch = 1.5; rate = 1.08; }
+  return { g, pitch, rate, slot: h % 7 };
+}
+const FEM_V = /female|woman|zira|aria|jenny|samantha|karen|moira|tessa|susan|hazel|libby|sonia|pallavi|google uk english female|victoria|fiona|serena/i;
+const MALE_V = /male|man|david|guy|mark|george|ryan|daniel|alex|fred|valluvar|google uk english male|thomas|arthur|oliver/i;
+function pickVoice(lang, g, slot) {
+  const pre = lang === 'ta' ? 'ta' : 'en';
+  let list = voices.filter((v) => v.lang?.toLowerCase().startsWith(pre));
+  if (!list.length) return null;
+  // natural/online voices sound far better: prefer them when present
+  const nat = list.filter((v) => /natural|neural|online|google/i.test(v.name));
+  if (nat.length) list = nat;
+  const gendered = list.filter((v) => (g === 'f' ? FEM_V : MALE_V).test(v.name) && !(g === 'f' ? MALE_V : FEM_V).test(v.name.replace(/female/i, '')));
+  const pool = gendered.length ? gendered : list;
+  return pool[slot % pool.length];
+}
+export const hasTamilVoice = () => voices.some((v) => v.lang?.toLowerCase().startsWith('ta'));
+
+// who: speaker name (English), en: English source text, shown: the text as displayed (Tamil or English)
+export function speak(who, en, shown) {
+  if (!S || G.settings?.voice === 'off' || !G.settings || (G.settings.volume ?? 1) <= 0) return;
+  const p = profile(who);
+  const ta = G.settings.lang !== 'en';
+  let lang = ta ? 'ta' : 'en', text = ta ? shown : en;
+  let v = pickVoice(lang, p.g, p.slot);
+  if (!v && ta) { lang = 'en'; text = en; v = pickVoice('en', p.g, p.slot); }
+  if (!text) return;
+  S.cancel();
+  const u = new SpeechSynthesisUtterance(text.replace(/\.\.\./g, '…').replace(/—/g, ', '));
+  if (v) u.voice = v;
+  u.lang = v?.lang || (lang === 'ta' ? 'ta-IN' : 'en-US');
+  // a female voice pushed down an octave sounds wrong: keep pitch near 1 when no gendered voice was found
+  const gendered = v && (p.g === 'f' ? FEM_V : MALE_V).test(v.name);
+  u.pitch = Math.max(0.1, Math.min(2, gendered ? p.pitch : 1 + (p.pitch - 1) * 0.5));
+  u.rate = p.rate * (G.settings.voiceRate || 1);
+  u.volume = Math.min(1, (G.settings.volume ?? 1) * (G.settings.voiceVol ?? 1));
+  S.speak(u);
+}
+// "Elias: some line" -> ['Elias', 'some line']; lines without a speaker are narration
+export function splitSpeaker(s) { const m = /^([^:]{1,28}):\s+(.*)$/s.exec(s || ''); return m ? [m[1], m[2]] : ['', s || '']; }
+export function hush() { S?.cancel(); }

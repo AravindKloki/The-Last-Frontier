@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { clamp, lerp, smoothstep, fbm, rng, G } from './util.js';
 import { triplanar, waterNormals } from './tex.js';
 import { buildChapter2 } from './world2.js';
+import { buildLate } from './world3.js';
 
 export const SIZE = 1200, HALF = 600, N = 300, CELL = SIZE / N, WATER_Y = -1.2, BOUND = 530;
 
@@ -30,6 +31,28 @@ export const LOC = {
   outpostRidge: { name: 'Outpost Ridge', x: 392, z: -48, r: 10, hidden: true, noFlat: true },
   canyon: { name: 'Diablo Canyon', x: 382, z: -262, r: 14, kind: 'canyon', noFlat: true },
   depot: { name: 'Canyon Depot', x: 466, z: -370, r: 18, kind: 'camp', noFlat: true },
+  // Chapters 3–8
+  saint: { name: 'Saint Creek', x: -300, z: -458, r: 50, kind: 'town' },
+  checkpoint: { name: 'Saint Creek Checkpoint', x: -232, z: -452, r: 8, hidden: true, noFlat: true },
+  frozen: { name: 'Hollow Pines', x: -180, z: 458, r: 32, kind: 'town' },
+  ironpass: { name: 'Iron Peak Pass', x: -146, z: 398, r: 12, kind: 'ruin', noFlat: true },
+  transmitter: { name: 'Northern Transmitter', x: 4, z: 462, r: 20, kind: 'ruin' },
+  vault: { name: 'Snowbound Vault', x: -286, z: 462, r: 16, kind: 'ruin' },
+  fort: { name: 'Fort Blackwell', x: 380, z: 418, r: 26, kind: 'fort' },
+  dustfall: { name: 'Dustfall Facility', x: 472, z: 452, r: 34, kind: 'ruin' },
+  // places built from imported models (setpieces.js)
+  temple: { name: 'Sunrise Monastery', x: 458, z: 118, r: 40, kind: 'ruin', noFlat: true },
+  trapper: { name: "Trapper's Cabin", x: -206, z: 392, r: 14, kind: 'ruin' },
+  drill: { name: 'Ashford Drill Yard', x: -130, z: -365, r: 24, kind: 'ruin' },
+  // landmarks built from photo-scanned models (landmarks.js)
+  reservoir: { name: 'Mercy Reservoir', x: 15, z: -262, r: 46, kind: 'ruin', noFlat: true },
+  fortress: { name: 'The Forgotten Fortress', x: -400, z: 446, r: 64, kind: 'fort' },
+  eagle: { name: "Eagle's Rest", x: -480, z: -96, r: 15, kind: 'camp' }, // the Gathering's camp on a ledge facing the crag village
+  eagleLift: { name: 'Eagle Lift', x: -398, z: -96, r: 6, hidden: true, noFlat: true },
+  ward: { name: 'The Stacks', x: -310, z: -612, r: 64, hidden: true }, // tenements on the mountainside above Saint Creek, seen from the city
+  // hidden places for the easter eggs (flattened, never announced)
+  garage: { name: 'Old Highway Garage', x: -402, z: 30, r: 14, hidden: true },
+  terem: { name: 'The Snow Palace', x: -36, z: 392, r: 24, hidden: true },
 };
 export const RAIL_Z = 206, RAIL_X0 = 120, RAIL_X1 = 452;
 export const GULLY = [[350, 110], [360, 206], [367, 300]];
@@ -55,6 +78,15 @@ export const ROADS = [
   [[378, 18], [420, -50], [446, -92]],
   [[440, -150], [404, -220], [384, -258]],
   [[RAIL_X0, RAIL_Z], [RAIL_X1, RAIL_Z]],
+  [[-48, -404], [-130, -428], [-232, -452], [-258, -458], [-342, -458]],
+  [[-300, -420], [-300, -496], [-304, -506]],
+  [[-112, 316], [-130, 366], [-146, 398], [-170, 436]],
+  [[-146, 398], [-70, 432], [-10, 456]],
+  [[-196, 452], [-270, 462]],
+  [[276, 398], [330, 410], [380, 418], [440, 440], [452, 448]],
+  [[378, 18], [410, 70], [426, 112]],
+  [[-80, -300], [-108, -340], [-124, -358]],
+  [[-146, 398], [-200, 394]],
 ];
 export const RIVER = [[-640, -392], [-250, -300], [40, -262], [300, -420], [640, -486]];
 
@@ -70,6 +102,23 @@ export const roadDist = (x, z) => polyDist(x, z, ROAD_SEGS);
 export const riverDist = (x, z) => polyDist(x, z, RIVER_SEGS);
 export const canyonDist = (x, z) => polyDist(x, z, CANYON_SEGS);
 export const gullyDist = (x, z) => polyDist(x, z, GULLY_SEGS);
+// road/river crossings get a real bridge: the river keeps its channel and a deck (overlay, see scenery.js) spans it
+export const BRIDGES = [];
+for (const r of ROADS) for (let i = 0; i < r.length - 1; i++) {
+  const [a, b] = [r[i], r[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); let prev = Infinity, best = null;
+  for (let d = 0; d <= L; d += 1) {
+    const x = a[0] + (b[0] - a[0]) * (d / L), z = a[1] + (b[1] - a[1]) * (d / L), rd = riverDist(x, z);
+    if (rd < 6 && (!best || rd < best.rd)) best = { x, z, rd, dx: (b[0] - a[0]) / L, dz: (b[1] - a[1]) / L };
+    if (rd >= 6 && prev < 6 && best) { if (!BRIDGES.some((o) => Math.hypot(o.x - best.x, o.z - best.z) < 60)) BRIDGES.push({ ...best, half: 36 }); best = null; }
+    prev = rd;
+  }
+  if (best && !BRIDGES.some((o) => Math.hypot(o.x - best.x, o.z - best.z) < 60)) BRIDGES.push({ ...best, half: 36 });
+}
+// position relative to a bridge: along the road and across it
+export function bridgeLocal(x, z) {
+  for (const B of BRIDGES) { const ux = x - B.x, uz = z - B.z, al = ux * B.dx + uz * B.dz, ac = -ux * B.dz + uz * B.dx; if (Math.abs(al) < B.half + 14 && Math.abs(ac) < 14) return { B, al, ac }; }
+  return null;
+}
 // corridor half-width: the canyon opens into a wide box at the depot end
 const canyonW = (x, z) => 9 + 11 * (1 - smoothstep(14, 34, Math.hypot(x - 466, z + 370)));
 
@@ -87,6 +136,10 @@ function rawHeight(x, z) {
   let h = baseH(x, z);
   const rw = 1 - smoothstep(9, 34, riverDist(x, z));
   if (rw > 0) h = lerp(h, -5.5, rw);
+  // Mercy Reservoir: Blackwell dammed the river here and drowned the valley floor
+  const ld = Math.hypot(x - 15, z + 262) + fbm(x * 0.03, z * 0.03, 2) * 6;
+  if (ld < 130) h = lerp(h, Math.min(h, 2.2 + ld * 0.04), 1 - smoothstep(60, 128, ld)); // a broad drowned valley, not a gorge
+  if (ld < 70) h = lerp(h, -6.5, 1 - smoothstep(38, 66, ld));
   let sw = 0, sh = 0;
   for (const L of FLATS) {
     const d = Math.hypot(x - L.x, z - L.z);
@@ -94,7 +147,11 @@ function rawHeight(x, z) {
   }
   if (sw > 0) h = lerp(h, sh, sw);
   const dd = roadDist(x, z);
-  if (dd < 12) { const t = sw > 0 ? lerp(roadH(x, z), sh, sw) : roadH(x, z); h = lerp(h, t, 1 - smoothstep(3.5, 12, dd)); }
+  if (dd < 12) {
+    const t = sw > 0 ? lerp(roadH(x, z), sh, sw) : roadH(x, z); let w = 1 - smoothstep(3.5, 12, dd);
+    const bl = bridgeLocal(x, z); if (bl) w *= smoothstep(bl.B.half - 6, bl.B.half + 4, Math.abs(bl.al)); // leave the channel open under the deck
+    h = lerp(h, t, w);
+  }
   // dry wash under Coyote Trestle, cut after the rail bed so the bridge has something to span
   const gd = gullyDist(x, z); if (gd < 18) h = Math.max(h - (1 - smoothstep(4, 17, gd)) * 11, Math.min(h, 0.8));
   // Diablo Canyon: sheer walls raised either side of a flat corridor
@@ -104,7 +161,14 @@ function rawHeight(x, z) {
 }
 
 const HM = new Float32Array((N + 1) * (N + 1));
+// walkable ground baked from imported models (landmarks.js): each returns a height or -Infinity
+export const overlays = [];
 export function heightAt(x, z) {
+  const t = terrainAt(x, z);
+  for (let i = 0; i < overlays.length; i++) { const o = overlays[i]; if (x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1) { const g = o.at(x, z); if (g > t) return g; } }
+  return t;
+}
+export function terrainAt(x, z) {
   const gx = clamp((x + HALF) / CELL, 0, N - 1e-4), gz = clamp((z + HALF) / CELL, 0, N - 1e-4);
   const i = Math.floor(gx), j = Math.floor(gz), fx = gx - i, fz = gz - j;
   const h00 = HM[j * (N + 1) + i], h10 = HM[j * (N + 1) + i + 1], h01 = HM[(j + 1) * (N + 1) + i], h11 = HM[(j + 1) * (N + 1) + i + 1];
@@ -245,12 +309,14 @@ export function fence(pts, gaps = []) {
 }
 export const fires = [];
 let waterTex = null;
+export let waterMesh = null;
+export const SCN = {}; // instanced vegetation/rocks handed to scenery.js for model swaps
 export function campfire(scene, x, z, light = true) {
   const y = heightAt(x, z), g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
   for (let i = 0; i < 4; i++) { const l = box(0.16, 0.16, 1.1, 0x3a2716, 0, 0.12, 0, g); l.rotation.y = (i * Math.PI) / 4; }
   const f = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.1, 7), new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.9 }));
   const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.8, 6), new THREE.MeshBasicMaterial({ color: 0xffd060, transparent: true, opacity: 0.9 })); f2.position.y = 0.5; g.add(f2);
-  f.position.y = 0.6; g.add(f);
+  f.position.y = 0.6; g.add(f); f.userData.dyn = true;
   let pl = null; if (light) { pl = new THREE.PointLight(0xff8840, 6, 22, 1.6); pl.position.y = 1.4; g.add(pl); }
   fires.push({ f, pl, x, z, g }); addObst(x, z, 0.8, 1);
   return g;
@@ -300,6 +366,9 @@ export function buildWorld(scene, quality) {
     if (canyonDist(x, z) < 46) c.lerp(red, 0.75);
     c.lerp(rock, smoothstep(0.45, 0.8, sl));
     c.lerp(snow, smoothstep(85, 110, h + n * 10));
+    if (z > 370 && x < 110) c.lerp(snow, smoothstep(370, 425, z + n * 18) * (1 - smoothstep(40, 110, x)) * 0.9); // the frozen north
+    { const td = Math.hypot(x + 36, z - 392); if (td < 95) c.lerp(snow, 0.9 * (1 - smoothstep(55, 95, td + n * 12))); }
+    if (Math.hypot(x + 300, z + 458) < 70) c.lerp(dirt, 0.35 * (1 - smoothstep(40, 70, Math.hypot(x + 300, z + 458)))); // Saint Creek streets
     const rd = roadDist(x, z); c.lerp(dirt, 1 - smoothstep(2.5, 6, rd));
     if (h < 1.5) c.lerp(mud, smoothstep(1.5, -1, h));
     col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;
@@ -315,7 +384,7 @@ export function buildWorld(scene, quality) {
   const terrain = new THREE.Mesh(tg, triplanar(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground', { macro: true })); terrain.receiveShadow = true; scene.add(terrain);
   const wn = waterNormals(); wn.repeat.set(180, 180); waterTex = wn;
   const water = new THREE.Mesh(new THREE.PlaneGeometry(SIZE * 2, SIZE * 2), new THREE.MeshPhongMaterial({ color: 0x2f6170, transparent: true, opacity: 0.84, shininess: 120, specular: 0x9ab8c8, normalMap: wn, normalScale: new THREE.Vector2(0.45, 0.45) }));
-  water.rotation.x = -Math.PI / 2; water.position.y = WATER_Y; scene.add(water);
+  water.rotation.x = -Math.PI / 2; water.position.y = WATER_Y; scene.add(water); waterMesh = water;
 
   const R = rng(1234), near = (x, z, pad) => Object.values(LOC).some((l) => l.r > 0 && Math.hypot(x - l.x, z - l.z) < l.r + pad);
   // trees
@@ -331,13 +400,15 @@ export function buildWorld(scene, quality) {
   const mk = (geo, color, list, fn, kind) => {
     const m = new THREE.InstancedMesh(geo, mat(color, kind), list.length); m.castShadow = true; m.receiveShadow = true;
     const cc = new THREE.Color();
-    list.forEach((t, i) => { fn(t); m.setMatrixAt(i, _m.compose(_p, _q.identity(), _s)); m.setColorAt(i, cc.set(color).offsetHSL((t.t - 0.5) * 0.04, 0, (t.t - 0.5) * 0.12)); });
-    scene.add(m);
+    const frost = new THREE.Color(0xe8eef2);
+    list.forEach((t, i) => { fn(t); m.setMatrixAt(i, _m.compose(_p, _q.identity(), _s)); cc.set(color).offsetHSL((t.t - 0.5) * 0.04, 0, (t.t - 0.5) * 0.12); if (kind === 'leaf' && ((t.z > 385 && t.x < 100) || Math.hypot(t.x + 36, t.z - 392) < 90)) cc.lerp(frost, 0.5); m.setColorAt(i, cc); });
+    scene.add(m); return m;
   };
-  mk(new THREE.CylinderGeometry(0.16, 0.28, 1, 6), 0x4a3524, pines, (t) => { _p.set(t.x, t.h + t.s * 1.2, t.z); _s.set(t.s, t.s * 2.4, t.s); }, 'bark');
-  mk(new THREE.ConeGeometry(1.7, 5.5, 7), 0x2f4a2c, pines, (t) => { _p.set(t.x, t.h + t.s * 4.6, t.z); _s.set(t.s, t.s * (1 + t.t * 0.4), t.s); }, 'leaf');
-  mk(new THREE.CylinderGeometry(0.2, 0.32, 1, 6), 0x55402c, broads, (t) => { _p.set(t.x, t.h + t.s * 1.6, t.z); _s.set(t.s, t.s * 3.2, t.s); }, 'bark');
-  mk(new THREE.IcosahedronGeometry(2.3, 1), 0x4f6a2e, broads, (t) => { _p.set(t.x, t.h + t.s * 4.4, t.z); _s.set(t.s * 1.1, t.s * 0.9, t.s * 1.1); }, 'leaf');
+  SCN.pines = pines; SCN.broads = broads; SCN.pineM = []; SCN.broadM = [];
+  SCN.pineM.push(mk(new THREE.CylinderGeometry(0.16, 0.28, 1, 6), 0x4a3524, pines, (t) => { _p.set(t.x, t.h + t.s * 1.2, t.z); _s.set(t.s, t.s * 2.4, t.s); }, 'bark'));
+  SCN.pineM.push(mk(new THREE.ConeGeometry(1.7, 5.5, 7), 0x2f4a2c, pines, (t) => { _p.set(t.x, t.h + t.s * 4.6, t.z); _s.set(t.s, t.s * (1 + t.t * 0.4), t.s); }, 'leaf'));
+  SCN.broadM.push(mk(new THREE.CylinderGeometry(0.2, 0.32, 1, 6), 0x55402c, broads, (t) => { _p.set(t.x, t.h + t.s * 1.6, t.z); _s.set(t.s, t.s * 3.2, t.s); }, 'bark'));
+  SCN.broadM.push(mk(new THREE.IcosahedronGeometry(2.3, 1), 0x4f6a2e, broads, (t) => { _p.set(t.x, t.h + t.s * 4.4, t.z); _s.set(t.s * 1.1, t.s * 0.9, t.s * 1.1); }, 'leaf'));
   for (const t of trees) addObst(t.x, t.z, 0.35 * t.s + 0.1, 6 * t.s);
   // rocks (gulch gets a ring of boulders with a west-facing mouth)
   const rocks = [];
@@ -481,6 +552,7 @@ export function buildWorld(scene, quality) {
   PROPS.shard_billboard = toWorld(bbg, -2, 0, 2.2); prop(scene, 'crate', PROPS.shard_billboard.x, PROPS.shard_billboard.z);
 
   buildChapter2(scene, R);
+  buildLate(scene, R);
 
   // instanced fences & rail ties
   const flush = (list, c, geo = BOX) => { if (!list.length) return; const m = new THREE.InstancedMesh(geo, mat(c, 'plank'), list.length); list.forEach((mm, i) => m.setMatrixAt(i, mm)); m.castShadow = true; scene.add(m); };

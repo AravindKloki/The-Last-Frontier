@@ -4,6 +4,7 @@ import { QUESTS, DIALOGUE, ITEMS, NAMES } from './data.js';
 import { LOC } from './world.js';
 import { sfx } from './audio.js';
 import { clockText } from './env.js';
+import { tr } from './i18n.js';
 
 export function cond(s) {
   if (!s) return true;
@@ -20,7 +21,7 @@ export function cond(s) {
     return neg ? !r : r;
   });
 }
-const fill = (t) => t.replace(/\{bounty\}/g, G.bounty);
+const fill = (t) => tr(t).replace(/\{bounty\}/g, G.bounty);
 
 export function journal(text) { G.journal.unshift({ text, time: clockText() }); }
 export function setFlag(k, v = true) {
@@ -151,7 +152,7 @@ function gotoNode(id) {
 }
 function showLine() {
   const d = G.dlg, l = d.lines[d.i];
-  if (l) { G.ui.dialogueLine(NAMES[l[0]] || l[0], fill(l[1]), l[0] === 'elias'); sfx('ui'); return; }
+  if (l) { G.ui.dialogueLine(tr(NAMES[l[0]] || l[0]), fill(l[1]), l[0] === 'elias', l[1].replace(/\{bounty\}/g, G.bounty), NAMES[l[0]] || l[0]); sfx('ui'); return; }
   const n = d.node;
   if (n.choices) {
     d.choices = n.choices.filter((c) => cond(c.if));

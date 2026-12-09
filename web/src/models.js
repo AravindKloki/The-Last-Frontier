@@ -36,7 +36,8 @@ export function makeHuman(o = {}) {
   part(GEO.head, c.skin, head, 0, 0.04, 0, 'head', 1, 1.06, 1, 'skin');
   part(GEO.box, c.skin, head, 0, 0.03, 0.12, 'head', 0.035, 0.05, 0.04, 'skin'); // nose
   for (const s of [-1, 1]) part(GEO.box, 0x1a1410, head, s * 0.045, 0.07, 0.118, 'head', 0.022, 0.014, 0.01, 'grain'); // eyes
-  if (c.hat) { part(GEO.brim, c.hat, head, 0, 0.13, 0, 'head', 1, 1, 1, 'grain'); part(GEO.crown, c.hat, head, 0, 0.21, 0, 'head', 1, 1, 1, 'grain'); part(GEO.box, 0x1a1410, head, 0, 0.16, 0, 'head', 0.235, 0.03, 0.26, 'grain'); }
+  const hat = grp(head, 0, 0, 0);
+  if (c.hat) { part(GEO.brim, c.hat, hat, 0, 0.13, 0, 'hat', 1, 1, 1, 'grain'); part(GEO.crown, c.hat, hat, 0, 0.21, 0, 'hat', 1, 1, 1, 'grain'); part(GEO.box, 0x1a1410, hat, 0, 0.16, 0, 'hat', 0.235, 0.03, 0.26, 'grain'); }
   if (c.beard) part(GEO.box, c.beard, head, 0, -0.04, 0.08, 'head', 0.16, 0.1, 0.06, 'grain');
   if (c.hair) part(GEO.box, c.hair, head, 0, 0.05, -0.08, 'head', 0.25, 0.26, 0.12, 'grain');
   const arm = (s) => {
@@ -61,7 +62,7 @@ export function makeHuman(o = {}) {
   const knife = grp(R.hand, 0, -0.03, 0.02); part(GEO.box, 0xc9cdd0, knife, 0, 0, 0.14, 'limb', 0.015, 0.04, 0.22, 'metal');
   gun.visible = rifle.visible = knife.visible = false;
   const muzzle = new THREE.PointLight(0xffc070, 0, 8, 2); muzzle.position.set(0, 0, 0.5); R.hand.add(muzzle);
-  root.userData.rig = { body, hips, spine, chest, neck, head, skirt, L, R, LL, RL, gun, rifle, knife, holster, muzzle, phase: Math.random() * 6, fall: 0, sp: 0, t: Math.random() * 10, prevYaw: null, lean: 0, look: 0, lookT: 0, lookTgt: 0, fallDir: Math.random() < 0.5 ? 1 : -1, flinch: 0, air: 0 };
+  root.userData.rig = { body, hips, spine, chest, neck, head, hat, skirt, L, R, LL, RL, gun, rifle, knife, holster, muzzle, phase: Math.random() * 6, fall: 0, sp: 0, t: Math.random() * 10, prevYaw: null, lean: 0, look: 0, lookT: 0, lookTgt: 0, fallDir: Math.random() < 0.5 ? 1 : -1, flinch: 0, air: 0 };
   return root;
 }
 

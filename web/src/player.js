@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { G, clamp, lerp, damp, dampAngle, angDiff } from './util.js';
 import { heightAt, slopeAt, resolve, rayWorld, WATER_Y, LOC, PROPS, colliders } from './world.js';
 import { makeHuman, animHuman, makeHorse, animHorse } from './models.js';
+import { dress } from './characters.js';
 import { WEAPONS, ITEMS, DOCS } from './data.js';
 import { sfx } from './audio.js';
 import { ents, hitTest, damageEnt, noise, get } from './entities.js';
@@ -57,6 +58,7 @@ const camPos = new THREE.Vector3(), camTarget = new THREE.Vector3();
 export function initPlayer(sc, cam) {
   scene = sc; camera = cam; G.camera = cam;
   P.model = makeHuman({ coat: 0x5a4632, shirt: 0x7d6e58, pants: 0x3b3630, hat: 0x4a3626, skin: 0xc49572, beard: 0x5a4030 });
+  dress(P.model, 'Elias Carter', 'm', 'cit001'); // Elias: dark travelling suit under his own hat
   P.model.traverse((o) => { if (o.isMesh) o.userData.player = true; });
   scene.add(P.model);
   H.model = makeHorse(0x5b3a24, 0x1d140e); scene.add(H.model);

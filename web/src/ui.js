@@ -4,6 +4,8 @@ import { G, clamp, emit, on, angDiff } from './util.js';
 import { LOC, PROPS, heightAt, roadDist, riverDist, HALF, SIZE } from './world.js';
 import { QUESTS, ITEMS, DOCS, SHOPS, WEAPONS } from './data.js';
 import { currentObjective, dialogueAdvance, dialogueChoose, act } from './quests.js';
+import { tr } from './i18n.js';
+import { speak, splitSpeaker, hush, hasTamilVoice } from './voice.js';
 import { ents, labels as entLabels, get } from './entities.js';
 import { sfx, setVolume } from './audio.js';
 import { env, clockText } from './env.js';
@@ -35,8 +37,18 @@ export function toast(text, kind = '') {
   while (el.toasts.children.length > 4) el.toasts.lastChild.remove();
 }
 let hintT = 0; function hint(t) { el.hint.textContent = t; el.hint.classList.add('on'); hintT = 2.5; }
-let subT = 0; function bark(who, line) { el.sub.innerHTML = `<b>${esc(who)}:</b> ${esc(line)}`; el.sub.classList.add('on'); subT = 3.5; }
-export function subtitle(text, t = 5) { el.sub.innerHTML = esc(text); el.sub.classList.add('on'); subT = t; }
+// subtitles: speaker name on its own small line, the line itself below, sized to the viewport; every line is voiced
+let subT = 0;
+function showSub(who, line, t) {
+  el.sub.innerHTML = (who ? `<b>${esc(who)}</b>` : '') + `<span>${esc(line)}</span>`;
+  el.sub.classList.toggle('narr', !who); el.sub.classList.add('on');
+  subT = Math.max(t, 1.2 + line.length * 0.06);
+}
+function bark(who, line) { const shown = tr(line); showSub(tr(who), shown, 3.5); speak(who, line.replace(/\{bounty\}/g, G.bounty), shown); }
+export function subtitle(text, t = 5) {
+  const [enWho, enLine] = splitSpeaker(text), [who, line] = splitSpeaker(tr(text));
+  showSub(who, line, t); if (enWho) speak(enWho.replace(/\s*\(.*\)$/, ''), enLine, line);
+}
 let banT = 0; function banner(title, text) { el.banner.innerHTML = (title ? `<h2>${esc(title)}</h2>` : '') + (text ? `<p>${esc(text)}</p>` : ''); el.banner.classList.add('on'); banT = 4.5; }
 function fade(on) { el.fade.classList.toggle('on', on); }
 function hurtDir(a) { el.hurt.style.setProperty('--a', `${-a}rad`); el.hurt.classList.remove('on'); void el.hurt.offsetWidth; el.hurt.classList.add('on'); }
@@ -62,7 +74,8 @@ export function targetPos(t) {
 // ---------- dialogue ----------
 let typing = null;
 function dialogueOpen() { el.dlg.classList.add('on'); el.lbox.classList.add('on'); el.dch.innerHTML = ''; document.exitPointerLock?.(); }
-function dialogueLine(who, text, self) {
+function dialogueLine(who, text, self, en, id) {
+  if (en !== undefined) speak(id || who, en, text);
   el.dch.innerHTML = ''; el.dwho.textContent = who; el.dwho.className = self ? 'self' : '';
   el.dline.textContent = ''; let i = 0; clearInterval(typing);
   typing = setInterval(() => { i += 2; el.dline.textContent = text.slice(0, i); if (i >= text.length) clearInterval(typing); }, 16);
@@ -72,7 +85,7 @@ function dialogueChoices(list) {
   clearInterval(typing); el.dline.textContent = el.dline.dataset.full || '';
   el.dch.innerHTML = list.map((c, i) => `<button data-i="${i}"><kbd>${i + 1}</kbd>${esc(c)}</button>`).join('');
 }
-function dialogueClose() { clearInterval(typing); el.dlg.classList.remove('on'); el.lbox.classList.remove('on'); }
+function dialogueClose() { hush(); clearInterval(typing); el.dlg.classList.remove('on'); el.lbox.classList.remove('on'); }
 export function dialogueKey(code) {
   if (!G.dlg) return;
   if (G.dlg.choices) { const n = +code.replace('Digit', '') - 1; if (code.startsWith('Digit') && n >= 0) dialogueChoose(n); return; }
@@ -191,6 +204,11 @@ export function showMenu(kind, extra = {}) {
     <label>Master volume <input type="range" min="0" max="1" step="0.05" value="${S.volume}" data-set="volume"></label>
     <label>Music <input type="range" min="0" max="1" step="0.05" value="${S.music}" data-set="music"></label>
     <label><input type="checkbox" data-set="invert" ${S.invert ? 'checked' : ''}> Invert vertical look</label>
+    <label>Dialogue language <select data-set="lang"><option value="ta" ${S.lang !== 'en' ? 'selected' : ''}>தமிழ் (Tamil)</option><option value="en" ${S.lang === 'en' ? 'selected' : ''}>English</option></select></label>
+    <label>Voice-over <select data-set="voice"><option value="auto" ${S.voice !== 'off' ? 'selected' : ''}>On</option><option value="off" ${S.voice === 'off' ? 'selected' : ''}>Off</option></select></label>
+    <label>Voice volume <input type="range" min="0" max="1" step="0.05" value="${S.voiceVol ?? 1}" data-set="voiceVol"></label>
+    <label>Voice speed <input type="range" min="0.7" max="1.3" step="0.05" value="${S.voiceRate ?? 1}" data-set="voiceRate"></label>
+    <p class="dim small">${hasTamilVoice() ? 'Tamil voice found on this device.' : 'No Tamil voice on this device: lines are read in English. Microsoft Edge (Windows) or Android include Tamil voices.'}</p>
     <label>Difficulty <select data-set="difficulty"><option value="normal" ${S.difficulty !== 'story' ? 'selected' : ''}>Normal</option><option value="story" ${S.difficulty === 'story' ? 'selected' : ''}>Story (half damage)</option></select></label>
     <label>Graphics <select data-set="quality"><option value="low" ${S.quality === 'low' ? 'selected' : ''}>Low</option><option value="medium" ${S.quality === 'medium' ? 'selected' : ''}>Medium</option><option value="high" ${S.quality === 'high' ? 'selected' : ''}>High</option></select></label>
     <p class="dim">Graphics changes apply the next time the game loads.</p></div>`;
@@ -263,7 +281,7 @@ export function updateHUD(dt) {
   el.cross.style.setProperty('--b', `${8 + P.bloom * 18 + (1 - P.aim) * 10}px`);
   el.vign.style.opacity = clamp((40 - P.hp) / 40, 0, 0.85);
   el.focusfx.classList.toggle('on', G.timeScale < 0.9);
-  el.prompt.innerHTML = P.interact ? `<kbd>${P.interact.key}</kbd> ${esc(P.interact.label)}` : '';
+  el.prompt.innerHTML = P.interact ? `<kbd>${P.interact.key}</kbd> ${esc(tr(P.interact.label))}` : '';
   el.prompt.classList.toggle('on', !!P.interact && G.mode === 'play');
   el.wanted.innerHTML = G.wanted ? `WANTED · ${G.bounty} FC` : G.bounty ? `Bounty ${G.bounty} FC` : '';
   el.wanted.className = G.wanted ? 'on hot' : G.bounty ? 'on' : '';
@@ -290,7 +308,7 @@ export function updateHUD(dt) {
     const l = ls[i]; if (!l) { d.className = 'lbl'; return; }
     const s = project(l.e.pos, 2.25); if (!s.ok) { d.className = 'lbl'; return; }
     d.style.transform = `translate(${s.x}px,${s.y}px)`;
-    if (l.kind === 'name') { d.className = 'lbl on name'; d.textContent = l.e.name; }
+    if (l.kind === 'name') { d.className = 'lbl on name'; d.textContent = tr(l.e.name); }
     else { d.className = `lbl on ${l.kind}`; d.textContent = l.kind === 'alert' ? '!' : '?'; d.style.setProperty('--v', l.v); }
   });
   if (panelOpen && panelOpen.tab === 'map' && Math.floor(G.time * 4) !== Math.floor((G.time - dt) * 4)) drawMap();
