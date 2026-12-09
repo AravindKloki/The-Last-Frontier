@@ -42,6 +42,7 @@ function prep(root, { shadow = true, envK = 0.7 } = {}) {
     for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial) { m.envMap = envMap; m.envMapIntensity = envK; m.needsUpdate = true; }
   });
 }
+export const getEnvMap = () => envMap;
 const sizeOf = (o) => new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
 
 export function initEaster(sc, renderer) {
@@ -50,7 +51,7 @@ export function initEaster(sc, renderer) {
   Object.assign(DOCS, {
     egg_city: { title: 'Brass plaque on the model', body: 'SAINT CREEK · 2200\nTHE RESTORATION — PHASE ONE\n\nPower for every home. Roads for every wheel. ORACLE in every street.\n\nApproved: ▲\n\nThere is not a single horse anywhere in the model.' },
   });
-  eggs = [carEgg(), echoEgg(), cityEgg(), palaceEgg()];
+  eggs = [carEgg(), echoEgg(), cityEgg(), palaceEgg()]; G.eggs = eggs;
 }
 export function updateEaster(dt) {
   const P = G.player; if (!P) return;

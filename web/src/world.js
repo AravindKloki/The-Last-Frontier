@@ -40,6 +40,10 @@ export const LOC = {
   vault: { name: 'Snowbound Vault', x: -286, z: 462, r: 16, kind: 'ruin' },
   fort: { name: 'Fort Blackwell', x: 380, z: 418, r: 26, kind: 'fort' },
   dustfall: { name: 'Dustfall Facility', x: 472, z: 452, r: 34, kind: 'ruin' },
+  // places built from imported models (setpieces.js)
+  temple: { name: 'Sunrise Monastery', x: 458, z: 118, r: 40, kind: 'ruin', noFlat: true },
+  trapper: { name: "Trapper's Cabin", x: -206, z: 392, r: 14, kind: 'ruin' },
+  drill: { name: 'Ashford Drill Yard', x: -130, z: -365, r: 24, kind: 'ruin' },
   // hidden places for the easter eggs (flattened, never announced)
   garage: { name: 'Old Highway Garage', x: -402, z: 30, r: 14, hidden: true },
   terem: { name: 'The Snow Palace', x: -36, z: 392, r: 24, hidden: true },
@@ -74,6 +78,9 @@ export const ROADS = [
   [[-146, 398], [-70, 432], [-10, 456]],
   [[-196, 452], [-270, 462]],
   [[276, 398], [330, 410], [380, 418], [440, 440], [452, 448]],
+  [[378, 18], [410, 70], [426, 112]],
+  [[-80, -300], [-108, -340], [-124, -358]],
+  [[-146, 398], [-200, 394]],
 ];
 export const RIVER = [[-640, -392], [-250, -300], [40, -262], [300, -420], [640, -486]];
 

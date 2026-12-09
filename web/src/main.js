@@ -9,7 +9,8 @@ import { P, initPlayer, initInput, updatePlayer, keys, tap, clearTaps } from './
 import * as E from './entities.js';
 import { updateQuests, startQuest, setFlag, addItem, journal, runAfter } from './quests.js';
 import { initChapter2, updateChapter2, syncWorld, chapter2Summary } from './chapter2.js';
-import { initEaster, updateEaster } from './easter.js';
+import { initEaster, updateEaster, getEnvMap } from './easter.js';
+import { initSetpieces, updateSetpieces } from './setpieces.js';
 import { initUI, updateHUD, showMenu, hideMenu, openPanel, closePanel, closeDoc, dialogueKey, subtitle } from './ui.js';
 
 const SAVE = 'tlf_save_v1', SET = 'tlf_settings_v1';
@@ -60,6 +61,7 @@ function buildProps() {
   add(PROPS.villageRail, 'Take the handcar to Old Pine Station', () => P.fastTravel('station'), () => G.flags.station_open, 3);
   initChapter2();
   initEaster(scene, renderer);
+  initSetpieces(scene, getEnvMap());
   G.chapterSummary = (n) => (n === 2 ? chapter2Summary() : G.storySummary?.(n));
 }
 
@@ -163,6 +165,7 @@ function loop(now) {
     updateQuests(dt);
     updateChapter2(dt);
     updateEaster(dt);
+    updateSetpieces();
     if (G.mode === 'play' && G.after.length && !G.dlg) runAfter();
     if ((discT -= rdt) <= 0) {
       discT = 0.5;
