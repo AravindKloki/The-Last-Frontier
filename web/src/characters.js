@@ -120,7 +120,7 @@ export function dress(root, key, sexHint, typeId) {
   if (!CHAR.ready) { CHAR.pending.add(() => dress(root, key, sexHint, typeId)); return; }
   const T = (typeId && (CHAR.types.find((t) => t.id === typeId) || (typeId === 'elias' && CHAR.types.find((t) => t.id === 'cit001')))) || typeFor(key, sexHint); if (!T) return;
   const r = root.userData.rig;
-  const keep = new Set(); for (const g of [r.gun, r.rifle, r.knife, r.holster, r.hat]) g.traverse((o) => keep.add(o));
+  const keep = new Set(); for (const g of [r.gun, r.rifle, r.knife, r.holster, r.hat, r.lantern].filter(Boolean)) g.traverse((o) => keep.add(o));
   root.traverse((o) => { if (o.isMesh && !keep.has(o)) o.visible = false; });
   // the statue's head is taller than the box head: lift the hat to sit on it
   r.hat.position.y = T.top - T.headY - 0.17;

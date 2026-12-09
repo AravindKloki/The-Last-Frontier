@@ -256,6 +256,8 @@ export function updatePlayer(dt, rdt) {
     mouse.lp = false;
     if (tap('KeyQ') && !G.duel) { if (P.focusOn) P.focusOn = false; else if (P.focus > 15) { P.focusOn = true; sfx('focus'); } }
     if (tap('KeyH') && !P.mounted) { H.called = true; sfx('whistle'); }
+    if (tap('KeyL')) { G.lanternOff = !G.lanternOff; sfx('ui'); G.ui.toast(G.lanternOff ? 'Lantern shuttered' : 'Lantern lit'); }
+    if (tap('KeyV')) G.shoulder = -(G.shoulder || 1);
   } else { mouse.lp = false; }
   if (P.focusOn) { P.focus -= rdt * 16; if (P.focus <= 0 || P.dead) { P.focus = 0; P.focusOn = false; } }
   else P.focus = Math.min(100, P.focus + rdt * 0.8);
@@ -284,17 +286,19 @@ export function updatePlayer(dt, rdt) {
   P.aimPitch = G.camPitch;
   animHuman(P.model, dt, { speed: P.mounted ? 0 : P.speed, gait: H.gait, ridePh: H.model.userData.rig.phase, air: !P.onGround && !P.mounted && !P.swim, reload: P.reloadT > 0 ? 1 - P.reloadT / (WEAPONS[P.weapon].reload || 1) : 0, flinch: G.time - P.lastHurt < 0.05 ? 0.6 : 0, crouch: P.crouch, aim: wShow && P.weapon !== 'knife' ? Math.max(P.aim, G.time - (P.lastShot || -9) < 0.6 ? 0.8 : 0) : 0, aimPitch: P.aimPitch, mounted: P.mounted, dead: P.dead, weapon: wShow, melee: P.melee, draw: G.duel && G.duel.phase === 'wait' });
   H.model.position.copy(H.pos); H.model.rotation.y = H.yaw;
-  animHorse(H.model, dt, H.speed, H.gait, { graze: !P.mounted && H.speed < 0.2 && !H.called });
+  animHorse(H.model, dt, H.speed, H.gait, { graze: !P.mounted && H.speed < 0.2 && !H.called, rear: P.mounted && P.rearT > 0.4 });
+  updateReins(wShow);
   updateCamera(rdt);
 }
 
 function footUpdate(dt, inF, inS, sprint, play) {
   if (play && tap('KeyC')) P.crouch = !P.crouch;
+  if (play && (tap('ControlLeft') || tap('ControlRight'))) { P.walk = !P.walk; G.ui.toast(P.walk ? 'Walking' : 'Jogging'); }
   desired.set(0, 0, 0).addScaledVector(fwd, inF).addScaledVector(right, inS);
   const mag = Math.min(1, desired.length()); if (mag > 0) desired.normalize();
   const ground = heightAt(P.pos.x, P.pos.z);
   P.swim = ground < WATER_Y - 1.1;
-  let sp = P.crouch ? 1.9 : 4.2;
+  let sp = P.crouch ? 1.9 : P.walk ? 1.9 : 4.2;
   if (sprint && !P.crouch && P.stamina > 1 && mag > 0.5) { sp = 7; P.stamina -= dt * 13; P.sprinting = true; if (P.crouch) P.crouch = false; } else P.sprinting = false;
   if (P.aim > 0.5) sp = Math.min(sp, 2.4);
   if (P.swim) { sp = 2; P.crouch = false; P.stamina -= dt * 4; }
@@ -319,12 +323,17 @@ function rideUpdate(dt, inF, inS, sprint, play) {
   if (P.mountT > 0) P.mountT -= dt;
   const sMax = G.flags.saddle ? 140 : 100;
   let target = 0;
-  if (inF > 0.3) target = sprint && H.stamina > 2 ? 14.5 : 8.5; else if (inF < -0.3) target = H.speed > 1 ? 0 : -1.6;
+  // Space spurs the horse into a short flat-out burst; X hauls on the reins (the horse rears and stops)
+  if (play && tap('Space') && H.speed > 4 && H.stamina > 18 && !(P.spurT > 0)) { P.spurT = 2.6; H.stamina -= 18; sfx('neigh', H.pos); G.shake = 0.15; }
+  if (play && tap('KeyX') && H.speed > 3 && !(P.rearT > 0)) { P.rearT = 1.3; sfx('neigh', H.pos); }
+  if (P.spurT > 0) P.spurT -= dt; if (P.rearT > 0) P.rearT -= dt;
+  if (inF > 0.3) target = P.spurT > 0 ? 18.5 : sprint && H.stamina > 2 ? 15.5 : 8.5; else if (inF < -0.3) target = H.speed > 1 ? 0 : -1.6;
   if (keys.KeyC && target > 0) target = 2.6;
+  if (P.rearT > 0) target = 0;
   if (G.duel) target = 0;
   if (target > 10) H.stamina -= dt * 11; else H.stamina = Math.min(sMax, H.stamina + dt * 7);
   if (H.stamina <= 0) { H.stamina = 0; target = Math.min(target, 8.5); }
-  H.speed = damp(H.speed, target, target > H.speed ? 1.6 : 2.6, dt);
+  H.speed = damp(H.speed, target, target > H.speed ? (P.spurT > 0 ? 2.6 : 1.6) : P.rearT > 0 ? 5 : 2.6, dt);
   const turnRate = 2.4 - Math.min(H.speed, 14) * 0.09;
   if (P.aim > 0.5) H.yaw += -inS * turnRate * dt;
   else if (Math.abs(H.speed) > 0.4 || Math.abs(inS) > 0.1) { const tgt = (inF > 0.3 ? G.camYaw : H.yaw) - inS * 0.9; H.yaw = dampAngle(H.yaw, tgt, turnRate * 0.9, dt); }
@@ -355,6 +364,32 @@ function horseIdle(dt) {
   if (H.gait) { H.hoofPh += dt * 2.5; if (H.hoofPh > 1) { H.hoofPh = 0; sfx('hoof', H.pos); } }
 }
 
+// ---------------- reins ----------------
+// two leather straps from the bit to the rider's hands: a box stretched between the two points every frame
+let reins = null;
+const bit = new THREE.Vector3(), nub = new THREE.Vector3(), hand = new THREE.Vector3();
+function updateReins(wShow) {
+  const real = H.model.userData.rig.real;
+  if (!reins) {
+    if (!P.model.parent) return;
+    const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0, 0.5);
+    const m = new THREE.MeshLambertMaterial({ color: 0x3a2416 });
+    reins = [new THREE.Mesh(g, m), new THREE.Mesh(g, m)]; for (const r of reins) { r.castShadow = true; P.model.parent.add(r); }
+  }
+  const on = P.mounted && real?.head && !P.dead;
+  for (const r of reins) r.visible = !!on;
+  if (!on) return;
+  real.head.getWorldPosition(bit); if (real.nub) { real.nub.getWorldPosition(nub); bit.lerp(nub, 0.8); }
+  bit.y -= 0.08;
+  const rig = P.model.userData.rig;
+  [rig.L.hand, rig.R.hand].forEach((h, i) => {
+    const r = reins[i];
+    // the gun hand lets go of its rein while it shoots: that rein hangs loose from the saddle horn instead
+    if (i === 1 && wShow) { H.model.localToWorld(hand.set(0, rig.seat ?? 1.1, 0.25)); hand.y = P.pos.y + 0.2; } else h.getWorldPosition(hand);
+    r.position.copy(hand); r.lookAt(bit.x + (i ? 0.06 : -0.06), bit.y, bit.z); r.scale.set(0.018, 0.012, hand.distanceTo(bit));
+  });
+}
+
 // ---------------- camera ----------------
 const look = new THREE.Vector3(), tmp = new THREE.Vector3();
 function updateCamera(dt) {
@@ -365,6 +400,7 @@ function updateCamera(dt) {
   let dist = P.mounted ? 6.8 : 4.3, sh = 0.55;
   const rifleAim = P.weapon === 'rifle' && P.aim > 0.5;
   dist = lerp(dist, P.mounted ? 3.8 : 2.5, P.aim); sh = lerp(sh, 1.0, P.aim);
+  sh *= G.shoulder || 1; // V swaps the camera to the other shoulder
   let yaw = G.camYaw, pitch = G.camPitch;
   if (dlg) { // two-shot framing for conversations
     const n = G.dlg.npc.pos, mid = tmp.copy(P.pos).add(n).multiplyScalar(0.5);

@@ -82,7 +82,7 @@ function upgrade(root) {
   s.position.set(0, 1.34, -0.2); s.scale.setScalar(0.9); s.updateMatrixWorld(true); spine.attach(s);
   root.add(m);
   r.seat = SEAT; r.seatZ = SEAT_Z;
-  r.real = { m, mx, acts, w: { idle: 1, walk: 0, trot: 0 }, once: null, far: 0 };
+  r.real = { m, mx, acts, w: { idle: 1, walk: 0, trot: 0 }, once: null, far: 0, head: T.head && m.getObjectByName(T.head), nub: T.nub && m.getObjectByName(T.nub) };
 }
 
 // called from models.animHorse every frame
@@ -138,8 +138,8 @@ export async function initHorses(scene) {
   if (map) map.colorSpace = THREE.SRGBColorSpace;
   const src = g.animations[0], clips = {};
   for (const [k, s] of Object.entries(SEG)) clips[k] = subclip(src, k, s);
-  let spine = null; g.scene.traverse((o) => { if (o.isBone && /Spine1/.test(o.name)) spine = o.name; });
-  T = { scene: g.scene, clips, map, spine };
+  let spine = null, head = null, nub = null; g.scene.traverse((o) => { if (o.isBone && /Spine1/.test(o.name)) spine = o.name; if (/Head_/.test(o.name)) head = o.name; if (/HeadNub/.test(o.name)) nub = o.name; });
+  T = { scene: g.scene, clips, map, spine, head, nub };
   HORSE_HOOK.anim = animate;
   HORSE_HOOK.fn = upgrade;
   for (const r of HORSE_HOOK.pending) upgrade(r);

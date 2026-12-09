@@ -20,6 +20,23 @@ function part(geo, color, parent, x, y, z, zone, sx = 1, sy = 1, sz = 1, kind = 
 }
 const grp = (parent, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
 
+const LANTERN_GLOW = new THREE.MeshBasicMaterial({ color: 0xffc070 });
+const LANTERNS = [];
+// lanterns come on as night falls and swing with the stride; the player's own lantern burns brighter
+export function updateLanterns(night, t, player, playerOff) {
+  const on = night > 0.35, k = Math.min(1, (night - 0.35) / 0.25);
+  for (let i = LANTERNS.length - 1; i >= 0; i--) {
+    const L = LANTERNS[i], r = L.root.userData.rig;
+    if (!r) continue;
+    const lit = on && !r.down && L.root.parent && !(playerOff && L.root === player);
+    L.g.visible = !!lit;
+    if (!lit) { L.lamp.intensity = 0; continue; }
+    const mine = L.root === player;
+    L.lamp.intensity = (mine ? 3.2 : 1.8) * k * (0.9 + 0.1 * Math.sin(t * 13 + i) * Math.sin(t * 7.3 + i * 2));
+    L.lamp.distance = mine ? 16 : 11;
+    L.lan.rotation.x = Math.sin(r.phase * 2) * 0.22 * Math.min(1, r.sp / 3); L.lan.rotation.z = Math.sin(r.phase) * 0.1 * Math.min(1, r.sp / 3);
+  }
+}
 export function makeHuman(o = {}) {
   const c = { skin: 0xc99a74, shirt: 0x8a7f6a, coat: 0x4a3b2c, pants: 0x3d3a36, hat: 0x3a2c20, boots: 0x2a1d14, ...o };
   const root = new THREE.Group(), body = grp(root, 0, 0, 0), hips = grp(body, 0, 0.95, 0), spine = grp(hips, 0, 0.05, 0), chest = grp(spine, 0, 0, 0);
@@ -63,7 +80,14 @@ export function makeHuman(o = {}) {
   const knife = grp(R.hand, 0, -0.03, 0.02); part(GEO.box, 0xc9cdd0, knife, 0, 0, 0.14, 'limb', 0.015, 0.04, 0.22, 'metal');
   gun.visible = rifle.visible = knife.visible = false;
   const muzzle = vlight(0xffc070, 0, 8, 2); muzzle.position.set(0, 0, 0.5); R.hand.add(muzzle);
-  root.userData.rig = { body, hips, spine, chest, neck, head, hat, skirt, L, R, LL, RL, gun, rifle, knife, holster, muzzle, phase: Math.random() * 6, fall: 0, sp: 0, t: Math.random() * 10, prevYaw: null, lean: 0, look: 0, lookT: 0, lookTgt: 0, fallDir: Math.random() < 0.5 ? 1 : -1, flinch: 0, air: 0 };
+  // a tin lantern on the left hip, lit at night (updateLanterns): everyone who walks the dark carries one
+  const lantern = grp(hips, -0.25, -0.02, 0.06), lan = grp(lantern, 0, -0.16, 0);
+  part(GEO.box, 0x2a2622, lantern, 0, -0.02, 0, 'body', 0.015, 0.06, 0.015, 'metal'); // hook
+  part(GEO.box, 0x2a2622, lan, 0, 0.09, 0, 'body', 0.11, 0.025, 0.11, 'metal'); part(GEO.box, 0x2a2622, lan, 0, -0.09, 0, 'body', 0.12, 0.03, 0.12, 'metal');
+  const glass = new THREE.Mesh(GEO.box, LANTERN_GLOW); glass.scale.set(0.09, 0.15, 0.09); lan.add(glass);
+  const lamp = vlight(0xffa04a, 0, 13, 1.6); lan.add(lamp);
+  lantern.visible = false; LANTERNS.push({ g: lantern, lan, lamp, root });
+  root.userData.rig = { body, hips, spine, chest, neck, head, hat, skirt, L, R, LL, RL, gun, rifle, knife, holster, muzzle, lantern, phase: Math.random() * 6, fall: 0, sp: 0, t: Math.random() * 10, prevYaw: null, lean: 0, look: 0, lookT: 0, lookTgt: 0, fallDir: Math.random() < 0.5 ? 1 : -1, flinch: 0, air: 0 };
   return root;
 }
 
@@ -77,7 +101,7 @@ export function animHuman(root, dt, s) {
   const ph = r.phase, sw = clamp(sp / 4, 0, 1);
   r.gun.visible = s.weapon === 'revolver'; r.rifle.visible = s.weapon === 'rifle'; r.knife.visible = s.weapon === 'knife';
   r.holster.visible = !r.rifle.visible;
-  const down = s.dead || s.ko;
+  const down = s.dead || s.ko; r.down = down;
   r.fall = damp(r.fall, down ? 1 : 0, down ? 4.5 : 6, dt);
   // turning lean: tilt into the curve proportionally to yaw rate and speed
   const yaw = root.rotation.y; if (r.prevYaw == null) r.prevYaw = yaw;
@@ -114,7 +138,7 @@ export function animHuman(root, dt, s) {
   // arms: counter-swing, elbows bend more when running
   const armA = lerp(0.45, 0.8, run) * sw;
   let la = Math.sin(ph) * armA + breathe * 0.02, ra = -Math.sin(ph) * armA + breathe * 0.02, le = -0.18 - lerp(0.2, 1.25, run) * sw, re = le, lz = 0.06, rz = -0.06;
-  if (s.mounted) { la = ra = -0.42; le = re = -1.0; lz = 0.12; rz = -0.12; } // hands low on the reins
+  if (s.mounted) { la = ra = -0.36; le = re = -1.2; lz = 0.24; rz = -0.24; } // both fists together over the withers, holding the reins
   if (s.draw) { ra = -0.2; re = -0.9; }
   if (s.aim > 0.01) {
     const p = -Math.PI / 2 - (s.aimPitch || 0);

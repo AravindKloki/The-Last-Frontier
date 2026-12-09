@@ -1,6 +1,7 @@
 // Boot, main loop, save/load, discovery, tracking trail, title / pause flow.
 import * as THREE from '../vendor/three.module.min.js';
 import { G, on, emit, clamp } from './util.js';
+import { updateLanterns } from './models.js';
 import { buildWorld, animateWorld, LOC, PROPS, heightAt, mat } from './world.js';
 import { initEnv, updateEnv, env } from './env.js';
 import { initFx, updateFx } from './fx.js';
@@ -204,7 +205,7 @@ function loop(now) {
   }
   if (G.filmOn) { updateAudio(rdt, { combat: false, mode: G.mode, night: env.night, pos: P.pos, rain: 0, speed: 0, altitude: P.pos.y, inTown: false }); clearTapsSoft(); return; }
   if (G.mode !== 'menu' && G.mode !== 'panel' && G.mode !== 'doc') updateEnv(live ? dt : rdt * 0.4);
-  animateWorld(rdt, env.night);
+  animateWorld(rdt, env.night); updateLanterns(env.night, G.time, P.model, G.lanternOff);
   updateFx(dt);
   updateAudio(rdt, { combat, mode: G.mode, night: env.night, pos: P.pos, rain: env.rain, speed: P.speed, altitude: P.pos.y, inTown: Math.hypot(P.pos.x, P.pos.z) < 90 });
   updateHUD(rdt);
@@ -212,7 +213,7 @@ function loop(now) {
   renderer.render(scene, camera);
   clearTapsSoft();
 }
-function clearTapsSoft() { tap('KeyE'); tap('KeyF'); tap('Space'); tap('KeyC'); tap('KeyQ'); tap('KeyR'); tap('KeyH'); tap('KeyT'); tap('Digit1'); tap('Digit2'); tap('Digit3'); tap('Tab2'); }
+function clearTapsSoft() { tap('KeyX'); tap('KeyL'); tap('KeyV'); tap('ControlLeft'); tap('ControlRight'); tap('KeyE'); tap('KeyF'); tap('Space'); tap('KeyC'); tap('KeyQ'); tap('KeyR'); tap('KeyH'); tap('KeyT'); tap('Digit1'); tap('Digit2'); tap('Digit3'); tap('Tab2'); }
 
 window.__G = G; G.heightAt = heightAt; // handy for debugging in the console
 G.exportVoiceLines = () => import('./voicelines.js').then((m) => m.exportVoiceLines());

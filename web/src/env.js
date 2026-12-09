@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { clamp, lerp, smoothstep, G } from './util.js';
 
-const DAY_SECONDS = 1200; // one in-game day = 20 real minutes
+const DAY_SECONDS = 3600; // one full day-night cycle = one real hour
 const C = (h) => new THREE.Color(h);
 const SKY = {
   dayTop: C(0x3f78bf), dayHor: C(0xbfd5e2), duskTop: C(0x4b5d8c), duskHor: C(0xf09a58),
