@@ -196,7 +196,7 @@ export function crime(kind, pos) {
 // ---------- damage ----------
 export function damageEnt(e, dmg, zone, fromPlayer) {
   if (!e.alive) return;
-  e.hp -= dmg; e.flinch = 0.25;
+  e.hp -= dmg; e.flinch = 0.25; e.hitT = G.time;
   if (fromPlayer) { e.aware = 1; e.lastSeen = G.player.pos.clone(); e.lastSeenT = G.time; }
   if (e.kind === 'human') {
     if (fromPlayer && !e.hostile && e.state !== 'surrender') {
@@ -236,9 +236,12 @@ function die(e, fromPlayer) {
 // ---------- hit test (bullets) ----------
 const ray = new THREE.Raycaster();
 export function hitTest(origin, dir, maxD, ignore) {
-  if (dirtyHits) { hitMeshes = []; for (const e of ents) if (e.alive || e.kind !== 'human') e.model.traverse((o) => { if (o.isMesh) hitMeshes.push(o); }); dirtyHits = false; }
+  if (dirtyHits) { hitMeshes = []; for (const e of ents) if (e.alive || e.kind !== 'human') e.model.traverse((o) => { if (o.isMesh && o.userData.ent) hitMeshes.push(o); }); dirtyHits = false; } // the detailed skins carry no tag: the rig's hidden parts are the hitboxes (with head/body zones)
   ray.set(origin, dir); ray.far = maxD;
-  const hits = ray.intersectObjects(hitMeshes.filter((m) => m.userData.ent.alive && m.userData.ent !== ignore && m.userData.ent.pos.distanceTo(origin) < maxD + 5), false);
+  // the hitboxes are hidden (layer mask 0) under the detailed skins, so raycast each one directly: the layer test would skip them
+  const hits = [];
+  for (const m of hitMeshes) { const e = m.userData.ent; if (e.alive && e !== ignore && e.pos.distanceTo(origin) < maxD + 5) m.raycast(ray, hits); }
+  hits.sort((a, b) => a.distance - b.distance);
   for (const h of hits) { const e = h.object.userData.ent; if (e.alive) return { ent: e, zone: h.object.userData.zone, dist: h.distance, point: h.point }; }
   return null;
 }
@@ -521,6 +524,17 @@ export function updateEnts(dt) {
     if (G.wantedT > 45) { G.wanted = 0; calmLaw(); G.ui.toast(`You lost the law. ${G.bounty} FC bounty remains — pay it at the sheriff's office.`); }
   }
   return combat;
+}
+// health bars: anyone hurt in the last few seconds, and enemies fighting near the player
+export function hpBars() {
+  const P = G.player, out = [];
+  for (const e of ents) {
+    if (!e.alive || e.kind === 'horse' || e.kind === 'deer' || !e.model.visible) continue;
+    const d = e.pos.distanceTo(P.pos); if (d > 55) continue;
+    const hurt = e.hitT != null && G.time - e.hitT < 6, fighting = (e.hostile && e.state === 'combat') || (e.kind === 'wolf' && e.state === 'attack');
+    if (hurt || (fighting && d < 40)) out.push({ e, v: Math.max(0, e.hp / (e.maxHp || 1)), d, ko: e.ko > 0 });
+  }
+  return out.sort((a, b) => a.d - b.d).slice(0, 10);
 }
 // world-space info for HUD labels and awareness icons
 export function labels() {

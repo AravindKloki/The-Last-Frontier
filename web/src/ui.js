@@ -6,13 +6,13 @@ import { QUESTS, ITEMS, DOCS, SHOPS, WEAPONS } from './data.js';
 import { currentObjective, dialogueAdvance, dialogueChoose, act } from './quests.js';
 import { tr } from './i18n.js';
 import { speak, splitSpeaker, hush, hasTamilVoice } from './voice.js';
-import { ents, labels as entLabels, get } from './entities.js';
+import { ents, labels as entLabels, hpBars, get } from './entities.js';
 import { sfx, setVolume } from './audio.js';
 import { env, clockText } from './env.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let el = {}, panelOpen = null, labelPool = [], mapCanvas, mapBase;
+let el = {}, panelOpen = null, labelPool = [], barPool = [], mapCanvas, mapBase;
 
 export function initUI() {
   for (const id of ['hud', 'compass', 'cmarks', 'clock', 'obj', 'toasts', 'hp', 'st', 'fo', 'hs', 'hunger', 'wname', 'wammo', 'money', 'cross', 'hitm', 'prompt', 'labels', 'sub', 'wanted', 'timer', 'hurt', 'vign', 'dlg', 'dwho', 'dline', 'dch', 'lbox', 'panel', 'ptabs', 'pbody', 'doc', 'menu', 'fade', 'banner', 'qmark', 'hint', 'focusfx', 'horsebar'])
@@ -26,6 +26,7 @@ export function initUI() {
   el.doc.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeDoc(); });
   el.menu.addEventListener('input', onSettingInput);
   for (let i = 0; i < 14; i++) { const d = document.createElement('div'); d.className = 'lbl'; el.labels.appendChild(d); labelPool.push(d); }
+  for (let i = 0; i < 10; i++) { const d = document.createElement('div'); d.className = 'hpb'; d.innerHTML = '<i></i>'; el.labels.appendChild(d); barPool.push(d); }
   buildMap();
 }
 
@@ -310,6 +311,16 @@ export function updateHUD(dt) {
     d.style.transform = `translate(${s.x}px,${s.y}px)`;
     if (l.kind === 'name') { d.className = 'lbl on name'; d.textContent = tr(l.e.name); }
     else { d.className = `lbl on ${l.kind}`; d.textContent = l.kind === 'alert' ? '!' : '?'; d.style.setProperty('--v', l.v); }
+  });
+  // health bars over hurt NPCs and enemies in a fight
+  const bs = G.mode === 'play' ? hpBars() : [];
+  barPool.forEach((d, i) => {
+    const b = bs[i]; const s = b && project(b.e.pos, b.e.kind === 'human' ? 2.55 : 1.2);
+    if (!b || !s.ok) { d.className = 'hpb'; return; }
+    const k = Math.max(0.55, 1 - b.d / 70);
+    d.className = 'hpb on' + (b.v < 0.3 ? ' low' : '') + (b.e.hostile ? ' foe' : '');
+    d.style.transform = `translate(${s.x}px,${s.y}px) scale(${k.toFixed(2)})`;
+    d.firstChild.style.width = (b.v * 100).toFixed(0) + '%';
   });
   if (panelOpen && panelOpen.tab === 'map' && Math.floor(G.time * 4) !== Math.floor((G.time - dt) * 4)) drawMap();
 }

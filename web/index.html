@@ -66,6 +66,9 @@ kbd{display:inline-grid;place-items:center;min-width:1.6em;height:1.6em;padding:
 #labels .sus,#labels .alert{font-weight:700;font-size:22px;width:26px;height:26px;border-radius:50%;display:grid!important;place-items:center;border:2px solid var(--gold);color:var(--gold);background:conic-gradient(rgba(232,196,106,.45) calc(var(--v) * 360deg),rgba(0,0,0,.4) 0)}
 #labels .alert{border-color:var(--red);color:#fff;background:var(--red)}
 #labels .lbl:not(.on){display:none!important}
+#labels .hpb{position:absolute;left:0;top:0;width:64px;height:7px;margin:-3px 0 0 -32px;transform-origin:32px 3px;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.35);border-radius:2px;display:none;overflow:hidden}
+#labels .hpb.on{display:block}#labels .hpb i{display:block;height:100%;width:100%;background:#d8c9a0;transition:width .15s}
+#labels .hpb.foe i{background:#c8402e}#labels .hpb.low i{background:#ff2a1a}
 #qmark{position:absolute;left:0;top:0;opacity:0;translate:-50% -100%}#qmark.on{opacity:1}
 #qmark:before{content:"◆";display:block;text-align:center;color:var(--gold);font-size:20px;text-shadow:0 0 6px #000}
 #qmark:after{content:attr(data-d);display:block;text-align:center;font-size:13px;text-shadow:0 1px 3px #000}
