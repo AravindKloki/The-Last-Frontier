@@ -1,4 +1,6 @@
-// Voice-over through the browser's speech engine (Web Speech API).
+// Voice-over. Recorded lines come first: if assets/voice/manifest.json lists a clip for a line (made with any voice
+// model or by real actors, see README "Recording voices"), that clip plays. Otherwise the browser's speech engine
+// (Web Speech API) reads it.
 // Every speaker gets a stable voice profile (voice pick, pitch, rate) so a character always sounds the same.
 // Tamil lines use a ta-IN voice when the device has one (Edge "Pallavi/Valluvar Natural", Android Google Tamil);
 // otherwise, with voice "auto", the English source line is read by an English voice while Tamil subtitles stay on screen.
@@ -25,6 +27,19 @@ const LEADS = {
   oracle: { g: 'f', pitch: 0.55, rate: 0.85, slot: 0 },
 };
 const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+// a line's clip id: hash of its exact English text (Tamil clips share the id of their English source line)
+export const lineId = (en) => hash((en || '').trim()).toString(36);
+// manifest: { "ext": "mp3", "en": ["id", ...], "ta": ["id", ...] }  ->  assets/voice/<lang>/<id>.<ext>
+let clips = null, audio = null;
+fetch('assets/voice/manifest.json').then((r) => (r.ok ? r.json() : null)).then((m) => { if (m) clips = { ext: m.ext || 'mp3', en: new Set(m.en || []), ta: new Set(m.ta || []) }; }).catch(() => {});
+function playClip(lang, en) {
+  if (!clips) return false;
+  const id = lineId(en); if (!clips[lang]?.has(id)) return false;
+  audio?.pause(); audio = new Audio(`assets/voice/${lang}/${id}.${clips.ext}`);
+  audio.volume = Math.min(1, (G.settings.volume ?? 1) * (G.settings.voiceVol ?? 1));
+  audio.play().catch(() => {});
+  return true;
+}
 function profile(who) {
   const key = (who || '').toLowerCase().replace(/[^a-z ]/g, '').trim();
   for (const k in LEADS) if (key === k || key.split(' ').includes(k)) return LEADS[k];
@@ -52,9 +67,13 @@ export const hasTamilVoice = () => voices.some((v) => v.lang?.toLowerCase().star
 
 // who: speaker name (English), en: English source text, shown: the text as displayed (Tamil or English)
 export function speak(who, en, shown) {
-  if (!S || G.settings?.voice === 'off' || !G.settings || (G.settings.volume ?? 1) <= 0) return;
-  const p = profile(who);
+  if (!G.settings || G.settings.voice === 'off' || (G.settings.volume ?? 1) <= 0) return;
   const ta = G.settings.lang !== 'en';
+  S?.cancel();
+  if (playClip(ta ? 'ta' : 'en', en) || (ta && playClip('en', en))) return;
+  audio?.pause();
+  if (!S) return;
+  const p = profile(who);
   let lang = ta ? 'ta' : 'en', text = ta ? shown : en;
   let v = pickVoice(lang, p.g, p.slot);
   if (!v && ta) { lang = 'en'; text = en; v = pickVoice('en', p.g, p.slot); }
@@ -72,4 +91,4 @@ export function speak(who, en, shown) {
 }
 // "Elias: some line" -> ['Elias', 'some line']; lines without a speaker are narration
 export function splitSpeaker(s) { const m = /^([^:]{1,28}):\s+(.*)$/s.exec(s || ''); return m ? [m[1], m[2]] : ['', s || '']; }
-export function hush() { S?.cancel(); }
+export function hush() { S?.cancel(); audio?.pause(); }

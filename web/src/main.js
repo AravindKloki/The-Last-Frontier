@@ -13,6 +13,11 @@ import { initEaster, updateEaster, getEnvMap } from './easter.js';
 import { initSetpieces, updateSetpieces } from './setpieces.js';
 import { initLandmarks, updateLandmarks } from './landmarks.js';
 import { initScenery, updateScenery } from './scenery.js';
+import { initHorses } from './horses.js';
+import { updatePad } from './gamepad.js';
+import { initStory, updateStory, syncStory } from './story.js';
+import './life.js';
+import { initCutscenes, updateCutscene, playCutscene } from './cutscene.js';
 import { loadCharacters } from './characters.js';
 import { initUI, updateHUD, showMenu, hideMenu, openPanel, closePanel, closeDoc, dialogueKey, subtitle } from './ui.js';
 
@@ -47,6 +52,8 @@ function boot() {
     env.hour = 18.4;
     bar.style.width = '100%';
     setTimeout(() => { loading.classList.add('done'); showMenu('title'); G.mode = 'title'; }, 150);
+    // warm the shader cache while the title screen idles, so New game / Continue does not stall on first frames
+    for (const t of [2500, 12000]) setTimeout(() => { if (G.mode === 'title' && renderer.compileAsync) renderer.compileAsync(scene, camera).catch(() => {}); }, t);
     requestAnimationFrame(loop);
   }, 30);
 }
@@ -62,9 +69,9 @@ function buildProps() {
   for (const k of ['billboard', 'relay', 'drone', 'bunker']) add(PROPS['shard_' + k], 'Recover Silence Archive record', () => { setFlag('shard_' + k); G.ui.showDoc('shard_' + k); }, () => !G.flags['shard_' + k]);
   add(PROPS.stationBoard, 'Take the handcar to Blackwood', () => P.fastTravel('village'), () => G.flags.station_open);
   add(PROPS.villageRail, 'Take the handcar to Old Pine Station', () => P.fastTravel('station'), () => G.flags.station_open, 3);
-  initChapter2();
+  initChapter2(); initStory(); initCutscenes();
   initEaster(scene, renderer);
-  initSetpieces(scene, getEnvMap()); initLandmarks(scene, getEnvMap()); initScenery(scene);
+  initSetpieces(scene, getEnvMap()); initLandmarks(scene, getEnvMap()); initScenery(scene); initHorses(scene).catch((e) => console.warn('horses', e));
   G.chapterSummary = (n) => (n === 2 ? chapter2Summary() : G.storySummary?.(n));
 }
 
@@ -106,17 +113,19 @@ function load(data) {
   const p = data.p; Object.assign(P, { hp: p.hp, hunger: p.hunger, focus: p.focus, ammo: p.ammo, weapon: p.weapon });
   P.applyStart({ x: p.x, z: p.z, yaw: p.yaw, mounted: p.mounted, hx: p.hx, hz: p.hz });
   if (G.flags.mercer_ruined && G.mercerSaleSign) G.mercerSaleSign.visible = true;
-  E.spawnAll(); syncWorld(); emit('objective');
+  E.spawnAll(); syncWorld(); syncStory(); emit('objective');
   if (G.quests.q_blood?.state === 'done' && !G.quests.q_c2_sleep) startQuest('q_c2_sleep'); // saves from before Chapter 2 existed
+}
+function tutorial() {
+  G.ui.banner('Chapter 1 — The Return', 'Blackwood Valley, 2189. One hundred and seventeen years after the Great Silence.');
+  const lines = ['Elias: Eight years. The valley hasn\'t changed.', 'Elias: I have.', 'Hold W to ride, Shift to gallop. Follow the ◆ on your compass.', 'Press J for your journal and M for the map. Esc pauses.'];
+  lines.forEach((l, i) => setTimeout(() => G.mode === 'play' && subtitle(l, 4.5), 2500 + i * 5000));
 }
 function newGame() {
   resetState(); env.hour = 16.6; env.wTarget = 'clear'; env.rain = 0; env.fogK = 0; env.cloud = 0;
   if (G.mercerSaleSign) G.mercerSaleSign.visible = false;
   P.applyStart(null); E.spawnAll(); syncWorld();
   startQuest('q_home');
-  G.ui.banner('Chapter 1 — The Return', 'Blackwood Valley, 2189. One hundred and seventeen years after the Great Silence.');
-  const lines = ['Elias: Eight years. The valley hasn\'t changed.', 'Elias: I have.', 'Hold W to ride, Shift to gallop. Follow the ◆ on your compass.', 'Press J for your journal and M for the map. Esc pauses.'];
-  lines.forEach((l, i) => setTimeout(() => G.mode === 'play' && subtitle(l, 4.5), 5000 + i * 5000));
   journal('Came home to Blackwood Valley after eight years. Daniel has not answered a single letter in months.');
   save();
 }
@@ -124,7 +133,7 @@ function newGame() {
 // ---------- menus & keys ----------
 function play() { hideMenu(); G.mode = 'play'; initAudio(); setVolume(); clearTaps(); try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch {} }
 on('menu', (m) => {
-  if (m === 'new') { newGame(); play(); }
+  if (m === 'new') { newGame(); play(); playCutscene('opening', tutorial); }
   if (m === 'continue' || m === 'load') { const d = store.get(SAVE); if (d) { load(d); play(); G.ui.toast('Save loaded'); } }
   if (m === 'resume') play();
   if (m === 'save') { G.mode = 'play'; save(true); G.mode = 'menu'; showMenu('pause'); }
@@ -160,6 +169,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   const rdt = Math.min((now - last) / 1000, 0.05); last = now;
   const dt = rdt * G.timeScale;
+  updatePad(rdt);
   const live = G.mode === 'play' || G.mode === 'dialogue';
   if (live) {
     G.time += dt;
@@ -168,7 +178,7 @@ function loop(now) {
     updateQuests(dt);
     updateChapter2(dt);
     updateEaster(dt);
-    updateSetpieces(); updateLandmarks(dt); updateScenery(rdt, camera);
+    updateSetpieces(); updateLandmarks(dt); updateScenery(rdt, camera); updateStory(dt);
     if (G.mode === 'play' && G.after.length && !G.dlg) runAfter();
     if ((discT -= rdt) <= 0) {
       discT = 0.5;
@@ -178,6 +188,10 @@ function loop(now) {
       if (!G.quests.q_rancher && Math.hypot(LOC.mercer.x - P.pos.x, LOC.mercer.z - P.pos.z) < 40 && !G.flags.abe_hint) { G.flags.abe_hint = true; G.ui.toast('Abe Mercer looks like he needs help.'); }
     }
     if ((saveT -= rdt) <= 0 && G.mode === 'play') { saveT = 90; save(); }
+  } else if (G.mode === 'cinematic') {
+    // the world keeps living behind the camera: people walk, trees swap, the story's pieces animate
+    G.time += rdt; E.updateEnts(rdt); updateScenery(rdt, camera); updateSetpieces(); updateLandmarks(rdt); updateStory(rdt);
+    updateCutscene(rdt);
   } else if (G.mode === 'title') {
     titleA += rdt * 0.03; G.time += rdt;
     const c = LOC.ranch; camera.position.set(c.x + Math.sin(titleA) * 70, heightAt(c.x, c.z) + 26, c.z + Math.cos(titleA) * 70);
@@ -194,5 +208,6 @@ function loop(now) {
 function clearTapsSoft() { tap('KeyE'); tap('KeyF'); tap('Space'); tap('KeyC'); tap('KeyQ'); tap('KeyR'); tap('KeyH'); tap('KeyT'); tap('Digit1'); tap('Digit2'); tap('Digit3'); tap('Tab2'); }
 
 window.__G = G; G.heightAt = heightAt; // handy for debugging in the console
-import('./quests.js').then((Q) => { G.dbg = { Q, E, P, LOC, PROPS }; });
+G.exportVoiceLines = () => import('./voicelines.js').then((m) => m.exportVoiceLines());
+Promise.all([import('./quests.js'), import('./data.js')]).then(([Q, D]) => { G.dbg = { Q, E, P, LOC, PROPS, QD: D.QUESTS, renderer }; });
 boot();

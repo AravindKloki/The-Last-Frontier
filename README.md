@@ -6,13 +6,13 @@ An open-world, third-person action RPG set in 2189, 117 years after the Great Si
 
 ## Play the prototype
 
-The playable 3D slice (Chapter 1, "The Return", plus three side stories) runs in any modern desktop browser. It needs no install, but it must be served over HTTP because it uses JavaScript modules:
+The whole story, all eight chapters from "The Return" to "A New Beginning" plus the side stories, is playable in any modern desktop browser. Dialogue is in Tamil by default; English is one setting away. It needs no install, but it must be served over HTTP because it uses JavaScript modules:
 
 ```bash
 cd web && python3 -m http.server 8000
 ```
 
-Then open <http://localhost:8000>. Keyboard and mouse or a gamepad.
+Then open <http://localhost:8000>. Play with keyboard and mouse or an Xbox controller.
 
 | Key | Action |
 |---|---|
@@ -27,6 +27,22 @@ Then open <http://localhost:8000>. Keyboard and mouse or a gamepad.
 | T | Drink tonic |
 | J · M · I | Journal · map · satchel |
 | Esc | Pause, save, load, settings |
+
+**Xbox controller** (or any gamepad with the standard layout, plugged in or over Bluetooth; press a button once so the browser sees it):
+
+| Button | Action |
+|---|---|
+| Left stick (click) | Move / ride (sprint, gallop) |
+| Right stick (click) | Look (crouch) |
+| LT · RT | Aim · shoot |
+| A | Jump · continue dialogue · confirm |
+| B | Crouch · back out of menus |
+| X · Y | Interact, talk, takedown · mount / dismount |
+| LB · RB | Reflex implant · next weapon (in the journal: switch tabs) |
+| D-pad | ↑ whistle for horse · ↓ reload · ← tonic · → next weapon. In menus and dialogue it moves the highlight. |
+| Start · View | Pause · map |
+
+Menus, settings sliders, dialogue replies and cutscene skipping all work from the pad. The pad also rumbles when you fire or get hit.
 
 ## Documents
 
@@ -44,7 +60,23 @@ web/         playable 3D prototype (Three.js)
   src/player.js    movement, horse, combat, duel
   src/quests.js    quest/dialogue engine
   src/ui.js        HUD and menus
+  src/data2.js     Chapter 2 content;  src/story.js  Chapters 3–8 (story_ta.js: their Tamil)
+  src/cutscene.js  in-engine cutscenes
+  src/life.js      townsfolk with homes, jobs and daily routines
+  src/scenery.js   model-based forests, badland spires, the river bridge
+  src/horses.js    the rigged horse (idle/walk/trot blended by speed) and hitched horses
+  src/gamepad.js   Xbox / standard controller: menus, dialogue, cutscenes, rumble
+  src/voice.js     voice-over: recorded clips first, then the browser's speech engine
 ```
+
+## Story, cutscenes and everyday life
+
+- **Chapters 3–8** follow the design document's missions 14–45. Chapter 3 is the Gathering at Eagle's Rest, Ruth's rescue, the payroll train and Daniel's Lantern Society papers. Chapter 4 is Saint Creek: the checkpoint, the Copper Kettle market, Dr. Evelyn Shaw and Tower 9. Chapter 5 is the frozen north: Hollow Pines, the Iron Compact, the transmitter relay puzzle and the Snowbound Vault. Chapter 6 covers Marcus Vale's betrayal and the fall of Blackwood. Chapter 7 is the war council, Fort Blackwell and the choice at ORACLE's core. Chapter 8 is the aftermath and home.
+- **Four endings**, chosen at ORACLE's core: shut it down, lock it to water and grain under a frontier council, let Daniel wake it, or destroy it. Earlier choices, such as the council's charter, Vale's alliance and whether you trusted Daniel, change who stands with you and what the epilogue shows.
+- **Cutscenes** are filmed in the live world with letterbox bars and voiced captions. A new game opens with a fly-over of the valley. Further cutscenes open each chapter and play at the brothers' reunion, at ORACLE's core and in the epilogue. Space, Enter, Esc or a click skips.
+- **Everyday life:** about forty residents across Blackwood, Willow Flats, Saint Creek and Hollow Pines each have a name, a home, a job and a timetable. Shopkeepers open and close, farmers work the fields, drinkers drift to the saloon at dusk, and children play until they are called in. Everyone sleeps indoors. Routines keep running while you are away. People far from the player are hidden and skip ahead, so the extra people cost little.
+- **Main characters:** Elias is a scanned, fully textured man in waistcoat and tie under his hat. The model is re-rigged onto the game's skeleton, so every walk, aim, ride and fall animation drives it. Every ridden horse is a rigged, textured horse. Its idle, walk and trot are cut from the model's own animation and blended by speed, and the saddle rides on its spine bone. Saddled horses wait at hitching rails in the towns.
+- **Scenery:** firs and broadleaf trees near the camera are real models (billboard firs further out). Sandstone spires fill the red badlands, and the road crosses the river gorge on a walkable plank bridge.
 
 ## Landmarks, voices and subtitles
 
@@ -64,6 +96,18 @@ Each landmark ships with a baked height grid (`*.bin`), so its streets, island a
 - Settings → Voice-over turns it on or off and sets its volume and speed.
 
 **Subtitles** sit in the lower third in a soft box, with the speaker's name on its own line. They are sized to the screen, and Tamil text gets its own size and line height.
+
+## Recording voices
+
+Out of the box, characters speak through the browser's speech engine, so how they sound depends on the voices your device has. Recorded clips replace those voices line by line:
+
+1. Start the game, open the browser console and run `G.exportVoiceLines()`. It downloads `voice-lines.json`: every spoken line with its `id`, speaker, English text and Tamil text.
+2. Generate a clip for each line with any voice model (or record actors). Save it as `web/assets/voice/en/<id>.mp3`, and save Tamil clips as `web/assets/voice/ta/<id>.mp3`.
+3. List the clips in `web/assets/voice/manifest.json`, for example `{ "ext": "mp3", "en": ["1x2y3z", "..."], "ta": ["..."] }`.
+
+The opening cutscene already ships with Tamil clips made with ElevenLabs (eleven_v4; narrator voice "Jez – Clear Tamil Narrator", Elias voiced by "Sandy – Tamil"). The same workflow can voice the rest of the script, budget permitting: the free ElevenLabs tier covers about 10,000 characters a month, which is roughly one chapter's cutscenes.
+
+A line with a clip plays the clip. Every other line still uses the speech engine, so you can add voices a few characters at a time.
 
 ## Easter eggs and model credits
 

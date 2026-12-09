@@ -139,6 +139,8 @@ export function animHuman(root, dt, s) {
   r.muzzle.intensity = Math.max(0, r.muzzle.intensity - dt * 120);
 }
 
+// horses.js swaps in a skinned horse body once its model has loaded
+export const HORSE_HOOK = { fn: null, anim: null, pending: [] };
 export function makeHorse(color = 0x6b4a32, mane = 0x2a1d14) {
   const root = new THREE.Group(), body = grp(root, 0, 0, 0), trunk = grp(body, 0, 1.38, 0);
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 1.25, 4, 12), mat(color, 'skin', true)); torso.rotation.x = Math.PI / 2; torso.castShadow = true; trunk.add(torso);
@@ -161,7 +163,9 @@ export function makeHorse(color = 0x6b4a32, mane = 0x2a1d14) {
     const lo = grp(up, 0, -0.54, 0); part(GEO.box, color, lo, 0, -0.27, 0, 'limb', 0.11, 0.54, 0.12, 'skin'); part(GEO.box, 0x1e1a16, lo, 0, -0.55, 0.02, 'limb', 0.14, 0.08, 0.16, 'grain');
     legs.push({ up, lo });
   }
-  root.userData.rig = { body, trunk, neck, head, tail, ears, mane: maneM, legs, phase: 0, fall: 0, rate: 0, amp: 0, off: [0, Math.PI, Math.PI * 0.5, Math.PI * 1.5], t: Math.random() * 9, prevYaw: null, lean: 0, bob: 0 };
+  root.userData.rig = { body, trunk, neck, head, tail, ears, mane: maneM, legs, phase: 0, fall: 0, rate: 0, amp: 0, off: [0, Math.PI, Math.PI * 0.5, Math.PI * 1.5], t: Math.random() * 9, prevYaw: null, lean: 0, bob: 0, seat: 0.92 };
+  root.userData.color = color;
+  if (HORSE_HOOK.fn) HORSE_HOOK.fn(root); else HORSE_HOOK.pending.push(root);
   return root;
 }
 const GAIT_RATE = [0, 4.6, 7, 7.8, 9.4], GAIT_AMP = [0, 0.32, 0.5, 0.62, 0.82];
@@ -197,6 +201,7 @@ export function animHorse(root, dt, speed, gait, opts = {}) {
   r.tail.rotation.z = Math.sin(r.t * 1.3) * 0.18 * (1 - fast) + Math.sin(r.t * 7.1) * 0.03;
   r.ears.forEach((e, i) => { e.rotation.x = Math.sin(r.t * 0.7 + i * 2) * 0.25 - fast * 0.5; });
   r.mane.rotation.z = Math.sin(p * 2) * 0.05 * amp;
+  if (r.real) HORSE_HOOK.anim(root, dt, speed, gait, opts);
 }
 
 export function makeAnimal(kind) {

@@ -76,7 +76,8 @@ function spawnNPC(def) {
     weapon: def.weapon, wpi: 0, wpt: 0, strafe: 1, strafeT: 0, ko: 0, barkCD: 0, fear: 0, stuck: 0, perT: R() * 0.1,
     patrol: def.patrol ? (Array.isArray(def.patrol) ? def.patrol : loop(def.patrol)) : null, aim: 0, draw: 0,
   };
-  dress(e.model, def.name || def.id, def.sex);
+  dress(e.model, def.dressKey || def.name || def.id, def.sex);
+  if (def.scale) e.model.scale.setScalar(def.scale);
   if (def.ai === 'rider' || def.ai === 'wagon') makeVehicle(e);
   if (def.ai === 'path' || def.ai === 'rider' || def.ai === 'wagon') { e.pi = 1; e.glT = 6 + R() * 4; }
   if (def.hunt) { e.aware = 1; e.state = 'combat'; e.lastSeen = G.player.pos.clone(); e.lastSeenT = G.time; }
@@ -315,7 +316,18 @@ function updateHuman(e, dt, far) {
     animHuman(e.model, dt, { speed: 0, weapon: 'revolver', aim: G.duel.craneAim || 0, draw: G.duel.phase === 'wait' ? 1 : 0, aimPitch: 0 }); return;
   }
   if (e.ko > 0) { e.ko -= dt; if (e.ko <= 0 && !e.essential) e.ko = 999; animHuman(e.model, dt, st); return; }
-  if (far) { e.speed = 0; return; }
+  if (far) {
+    // far from the player: no perception or animation. People with a routine skip straight to where their day
+    // has taken them, and anyone out of sight range is hidden so their skinned mesh costs nothing to draw.
+    e.speed = 0;
+    if (e.def.sched && !e.hostile && (e.farT = (e.farT ?? 0) - dt) <= 0) {
+      e.farT = 3; const h = env.hour, s = e.def.sched.find(([a, b]) => (a < b ? h >= a && h < b : h >= a || h < b));
+      const t = s && anchor(s[2]); if (t) { e.pos.set(t.x, heightAt(t.x, t.z), t.z); e.model.position.copy(e.pos); } e.schedIn = s?.[3] === 'in';
+    }
+    const hide = d > 330 && !e.hostile; if (hide !== !!e.lodHidden) { e.lodHidden = hide; e.model.visible = !hide && !(e.schedIn && e.def.sched); }
+    return;
+  }
+  if (e.lodHidden) { e.lodHidden = false; e.model.visible = true; }
   e.perT -= dt; let sees = false;
   const watcher = e.hostile || e.def.guard || e.faction === 'rustler' || (e.faction === 'law' && G.wanted);
   if (watcher && e.state !== 'surrender' && e.state !== 'leave') { sees = perceive(e, dt); if (!sees && e.state !== 'combat') e.aware = Math.max(0, e.aware - dt * 0.12); }
@@ -371,7 +383,7 @@ function updateHuman(e, dt, far) {
       if (e.fear > 0) { e.fear -= dt; const ax = e.pos.x - P.pos.x, az = e.pos.z - P.pos.z, l = Math.hypot(ax, az) || 1; if (d < 30) moveTo(e, e.pos.x + ax / l * 6, e.pos.z + az / l * 6, 5.5, dt, 0); else e.speed = damp(e.speed, 0, 5, dt); break; }
       if (e.aware > 0.35 && e.lastSeen && (e.hostile || e.def.guard || e.faction === 'rustler')) { e.speed = damp(e.speed, 0, 5, dt); face(e, e.lastSeen.x, e.lastSeen.z, dt, 3); if (e.aware > 0.6) moveTo(e, e.lastSeen.x, e.lastSeen.z, 1.4, dt, 3); break; }
       let tgt = null;
-      if (e.def.sched) { const h = env.hour; const s = e.def.sched.find(([a, b]) => (a < b ? h >= a && h < b : h >= a || h < b)); tgt = anchor(s[2]); }
+      if (e.def.sched) { const h = env.hour; const s = e.def.sched.find(([a, b]) => (a < b ? h >= a && h < b : h >= a || h < b)); tgt = anchor(s[2]); e.schedIn = s[3] === 'in'; }
       else if (e.def.wander) {
         const h = env.hour;
         if (h >= 23 || h < 6) tgt = anchor('home' + e.id.slice(2));
@@ -380,7 +392,7 @@ function updateHuman(e, dt, far) {
         if (!tgt) { e.wait -= dt; if (e.wait <= 0) e.wtgt = v3(R() * 100 - 50, R() * 10 - 5), e.wkind = 'day'; }
       } else if (e.patrol) { const p = e.patrol[e.wpi % e.patrol.length]; if (moveTo(e, p[0], p[1], 1.6, dt, 1.5)) { e.wpt += dt; if (e.wpt > 2.5) { e.wpi++; e.wpt = 0; } } break; }
       else if (e.def.at) tgt = anchor(e.def.at);
-      const night = e.def.wander && (env.hour >= 23 || env.hour < 6);
+      const night = (e.def.wander && (env.hour >= 23 || env.hour < 6)) || (e.def.sched && e.schedIn); // asleep indoors once home
       if (tgt && moveTo(e, tgt.x, tgt.z, 1.5, dt, 1.2)) { if (night) e.model.visible = false; if (d < 7) face(e, P.pos.x, P.pos.z, dt, 3); }
       else e.model.visible = true;
       if (e.def.barks && d < 4.5 && (e.barkCD -= dt) <= 0 && G.mode === 'play' && !G.duel) { const b = BARKS[e.def.barks]; const pool = G.rep >= 10 ? b.good : G.rep <= -10 ? b.bad : b.any; G.ui.bark(e.name, pool[(R() * pool.length) | 0]); e.barkCD = 30; }
@@ -447,6 +459,7 @@ function updateVehicle(e, dt, d) {
   const g = e.speed < 0.3 ? 0 : e.speed < 3 ? 1 : e.speed < 6 ? 2 : e.speed < 10 ? 3 : 4;
   animHorse(e.horse, dt, e.speed, g, {});
   if (!e.alive && rider) e.hm.position.y = damp(e.hm.position.y, 0, 4, dt);
+  else if (rider) e.hm.position.y = e.horse.userData.rig.seat;
   animHuman(e.hm, dt, { mounted: e.alive, gait: g, ridePh: e.horse.userData.rig.phase, dead: !e.alive, speed: 0 });
   if (e.wheels) for (const w of e.wheels) w.rotation.x += e.speed * dt * 2;
 }

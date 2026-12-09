@@ -26,7 +26,9 @@ const BONES = ['hips', 'chest', 'neck', 'head', 'Lsh', 'Lel', 'Lhand', 'Rsh', 'R
 const boneObjs = (r) => [r.hips, r.chest, r.neck, r.head, r.L.sh, r.L.el, r.L.hand, r.R.sh, r.R.el, r.R.hand, r.LL.hp, r.LL.kn, r.LL.ft, r.RL.hp, r.RL.kn, r.RL.ft];
 
 export async function loadCharacters() {
-  const [cit, ext] = await Promise.all([loader.loadAsync('assets/models/citizens.glb'), loader.loadAsync('assets/models/extras.glb')]);
+  const [cit, ext, eli] = await Promise.all([loader.loadAsync('assets/models/citizens.glb'), loader.loadAsync('assets/models/extras.glb'), loader.loadAsync('assets/models/elias.glb').catch(() => null)]);
+  // Elias himself: a scanned man in waistcoat and tie, re-rigged like the townsfolk
+  if (eli) { eli.scene.updateMatrixWorld(true); const ms = []; eli.scene.traverse((o) => { if (o.isMesh) ms.push(o); }); if (ms.length) addType('elias', ms, 0, 'm'); }
   // citizens: body + head meshes share a 3-digit number; they face +Z
   const groups = new Map();
   cit.scene.updateMatrixWorld(true);
@@ -35,7 +37,7 @@ export async function loadCharacters() {
   // extras: one mesh per character, lined up along Z and facing +X
   ext.scene.updateMatrixWorld(true);
   ext.scene.traverse((o) => { if (!o.isMesh || SKIP.test(o.name)) return; addType(o.name, [o], -Math.PI / 2, /Female/.test(o.name) ? 'f' : 'm'); });
-  CHAR.male = CHAR.male.filter((t) => t.id !== 'cit001'); // reserved for Elias
+  CHAR.male = CHAR.male.filter((t) => t.id !== 'cit001' && t.id !== 'elias'); // reserved for Elias
   CHAR.ready = true;
   for (const fn of CHAR.pending) fn(); CHAR.pending.clear();
 }
@@ -116,7 +118,7 @@ export function typeFor(key, sexHint) {
 export function dress(root, key, sexHint, typeId) {
   if (!root?.userData.rig || root.userData.dressed) return;
   if (!CHAR.ready) { CHAR.pending.add(() => dress(root, key, sexHint, typeId)); return; }
-  const T = (typeId && CHAR.types.find((t) => t.id === typeId)) || typeFor(key, sexHint); if (!T) return;
+  const T = (typeId && (CHAR.types.find((t) => t.id === typeId) || (typeId === 'elias' && CHAR.types.find((t) => t.id === 'cit001')))) || typeFor(key, sexHint); if (!T) return;
   const r = root.userData.rig;
   const keep = new Set(); for (const g of [r.gun, r.rifle, r.knife, r.holster, r.hat]) g.traverse((o) => keep.add(o));
   root.traverse((o) => { if (o.isMesh && !keep.has(o)) o.visible = false; });

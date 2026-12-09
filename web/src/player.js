@@ -5,6 +5,7 @@ import { G, clamp, lerp, damp, dampAngle, angDiff } from './util.js';
 import { heightAt, slopeAt, resolve, rayWorld, WATER_Y, LOC, PROPS, colliders } from './world.js';
 import { makeHuman, animHuman, makeHorse, animHorse } from './models.js';
 import { dress } from './characters.js';
+import { pickPad, rumble } from './gamepad.js';
 import { WEAPONS, ITEMS, DOCS } from './data.js';
 import { sfx } from './audio.js';
 import { ents, hitTest, damageEnt, noise, get } from './entities.js';
@@ -33,11 +34,11 @@ export const tap = (c) => { const v = pressed[c]; pressed[c] = false; return v; 
 export function clearTaps() { for (const k in pressed) pressed[k] = false; mouse.lp = false; wheel = 0; }
 let pad = null, padPrev = {};
 function readPad() {
-  const g = navigator.getGamepads ? navigator.getGamepads()[0] : null; pad = null; if (!g) return;
-  const b = (i) => !!(g.buttons[i] && g.buttons[i].pressed), dz = (v) => (Math.abs(v) < 0.15 ? 0 : v);
-  pad = { lx: dz(g.axes[0]), ly: dz(g.axes[1]), rx: dz(g.axes[2]), ry: dz(g.axes[3]), a: b(0), b: b(1), x: b(2), y: b(3), lb: b(4), rb: b(5), lt: b(6), rt: b(7), ls: b(10), start: b(9), back: b(8), up: b(12), down: b(13) };
+  const g = pickPad(); pad = null; if (!g) return;
+  const b = (i) => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > 0.4)), dz = (v) => (Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85);
+  pad = { lx: dz(g.axes[0]), ly: dz(g.axes[1]), rx: dz(g.axes[2]), ry: dz(g.axes[3]), a: b(0), b: b(1), x: b(2), y: b(3), lb: b(4), rb: b(5), lt: b(6), rt: b(7), ls: b(10), rs: b(11), up: b(12), down: b(13), left: b(14), right: b(15) };
   const edge = (k, code) => { if (pad[k] && !padPrev[k]) pressed[code] = true; };
-  edge('a', 'Space'); edge('x', 'KeyE'); edge('y', 'KeyF'); edge('b', 'KeyC'); edge('rb', 'Tab2'); edge('lb', 'KeyQ'); edge('start', 'Escape'); edge('back', 'KeyM'); edge('up', 'KeyH'); edge('down', 'KeyR');
+  edge('a', 'Space'); edge('x', 'KeyE'); edge('y', 'KeyF'); edge('b', 'KeyC'); edge('rb', 'Tab2'); edge('lb', 'KeyQ'); edge('rs', 'KeyC'); edge('up', 'KeyH'); edge('down', 'KeyR'); edge('left', 'KeyT'); edge('right', 'Tab2'); // Start / View: gamepad.js
   if (pad.rt && !padPrev.rt) mouse.lp = true;
   padPrev = { ...pad };
 }
@@ -58,7 +59,7 @@ const camPos = new THREE.Vector3(), camTarget = new THREE.Vector3();
 export function initPlayer(sc, cam) {
   scene = sc; camera = cam; G.camera = cam;
   P.model = makeHuman({ coat: 0x5a4632, shirt: 0x7d6e58, pants: 0x3b3630, hat: 0x4a3626, skin: 0xc49572, beard: 0x5a4030 });
-  dress(P.model, 'Elias Carter', 'm', 'cit001'); // Elias: dark travelling suit under his own hat
+  dress(P.model, 'Elias Carter', 'm', 'elias'); // Elias: dark travelling suit under his own hat
   P.model.traverse((o) => { if (o.isMesh) o.userData.player = true; });
   scene.add(P.model);
   H.model = makeHorse(0x5b3a24, 0x1d140e); scene.add(H.model);
@@ -76,7 +77,7 @@ export function applyStart(s) {
 // ---------------- damage, survival ----------------
 function damage(n, from) {
   if (P.dead || G.mode === 'cinematic') return;
-  P.hp -= n * (G.settings.difficulty === 'story' ? 0.5 : 1); P.lastHurt = G.time; sfx('hurt'); G.shake = Math.max(G.shake || 0, 0.25);
+  P.hp -= n * (G.settings.difficulty === 'story' ? 0.5 : 1); P.lastHurt = G.time; sfx('hurt'); G.shake = Math.max(G.shake || 0, 0.25); if (pad) rumble(0.9, 0.5, 180);
   if (from) G.ui.hurtDir(Math.atan2(from.x - P.pos.x, from.z - P.pos.z) - G.camYaw);
   if (P.hp <= 0) { P.hp = 0; die(); }
 }
@@ -137,7 +138,7 @@ function fire() {
   org.copy(camera.position).addScaledVector(ray, along);
   const wd = rayWorld(org, ray, w.range), hit = hitTest(org, ray, Math.min(wd, w.range));
   P.model.userData.rig.R.hand.getWorldPosition(muzzle);
-  P.model.userData.rig.muzzle.intensity = 6;
+  P.model.userData.rig.muzzle.intensity = 6; if (pad) rumble(0.5, 0.7, 90);
   const end = hit ? hit.point : org.clone().addScaledVector(ray, wd);
   G.fx.tracer(muzzle.clone(), end.clone());
   sfx(w.sound); noise(P.pos, 150, 'shot'); G.shake = Math.max(G.shake || 0, 0.12);
@@ -336,7 +337,7 @@ function rideUpdate(dt, inF, inS, sprint, play) {
   H.pos.y = damp(H.pos.y, Math.max(heightAt(H.pos.x, H.pos.z), WATER_Y - 1.4), 20, dt);
   H.gait = H.speed < 0.3 ? 0 : H.speed < 3.5 ? 1 : H.speed < 7 ? 2 : H.speed < 11 ? 3 : 4;
   H.hoofPh += dt * [0, 2.2, 3.4, 3, 3.6][H.gait]; if (H.hoofPh > 1) { H.hoofPh = 0; sfx('hoof'); if (H.gait >= 3) G.fx.burst(H.pos.clone().setY(H.pos.y + 0.1), 'dust', 2, 1.2); }
-  P.pos.set(H.pos.x, H.pos.y + 0.92 + H.model.userData.rig.body.position.y, H.pos.z);
+  P.pos.set(H.pos.x, H.pos.y + H.model.userData.rig.seat + H.model.userData.rig.body.position.y, H.pos.z);
   P.yaw = H.yaw; P.speed = H.speed; P.vel.set(0, 0, 0); P.onGround = true; P.swim = false;
   if (H.gait >= 3) noise(P.pos, 12, 'step');
 }
@@ -358,7 +359,7 @@ const look = new THREE.Vector3(), tmp = new THREE.Vector3();
 function updateCamera(dt) {
   const dlg = G.mode === 'dialogue' && G.dlg && G.dlg.npc;
   const height = P.mounted ? 2.75 : P.crouch ? 1.15 : 1.62;
-  camTarget.set(P.pos.x, P.pos.y + (P.mounted ? height - 0.92 : height), P.pos.z);
+  camTarget.set(P.pos.x, P.pos.y + (P.mounted ? height - H.model.userData.rig.seat : height), P.pos.z);
   if (P.dead) camTarget.y = P.pos.y + 0.5;
   let dist = P.mounted ? 6.8 : 4.3, sh = 0.55;
   const rifleAim = P.weapon === 'rifle' && P.aim > 0.5;
