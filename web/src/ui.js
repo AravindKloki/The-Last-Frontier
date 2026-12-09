@@ -15,7 +15,7 @@ let el = {}, panelOpen = null, labelPool = [], mapCanvas, mapBase;
 export function initUI() {
   for (const id of ['hud', 'compass', 'cmarks', 'clock', 'obj', 'toasts', 'hp', 'st', 'fo', 'hs', 'hunger', 'wname', 'wammo', 'money', 'cross', 'hitm', 'prompt', 'labels', 'sub', 'wanted', 'timer', 'hurt', 'vign', 'dlg', 'dwho', 'dline', 'dch', 'lbox', 'panel', 'ptabs', 'pbody', 'doc', 'menu', 'fade', 'banner', 'qmark', 'hint', 'focusfx', 'horsebar'])
     el[id] = document.getElementById(id);
-  G.ui = { toast, objective: renderObjective, dialogueOpen, dialogueLine, dialogueChoices, dialogueClose, showDoc, openShop, chapterEnd, death, hurtDir, hitmark, bark, banner, fade, hint, weaponFlash: () => { el.wname.classList.remove('flash'); void el.wname.offsetWidth; el.wname.classList.add('flash'); } };
+  G.ui = { toast, subtitle, objective: renderObjective, dialogueOpen, dialogueLine, dialogueChoices, dialogueClose, showDoc, openShop, chapterEnd, death, hurtDir, hitmark, bark, banner, fade, hint, weaponFlash: () => { el.wname.classList.remove('flash'); void el.wname.offsetWidth; el.wname.classList.add('flash'); } };
   on('objective', renderObjective);
   el.dlg.addEventListener('click', (e) => { if (!e.target.closest('button')) dialogueAdvance(); });
   el.dch.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) dialogueChoose(+b.dataset.i); });
@@ -55,6 +55,7 @@ export function targetPos(t) {
   if (k === 'npc') { const e = get(v); return e && e.alive ? e.pos : null; }
   if (k === 'group') { let best = null, bd = 1e9; for (const e of ents) if (e.group === v && e.alive && !e.ko && e.state !== 'surrender') { const d = e.pos.distanceTo(G.player.pos); if (d < bd) { bd = d; best = e.pos; } } return best; }
   if (t === 'tracks') return G.nextTrack ? G.nextTrack() : null;
+  if (k === 'fn') return G.targets?.[v]?.() || null;
   return null;
 }
 
@@ -225,6 +226,13 @@ function onSettingInput(e) {
 }
 function death() { showMenu('death'); G.mode = 'menu'; }
 function chapterEnd(n) {
+  if (n > 1 && G.chapterSummary) {
+    const S = G.chapterSummary(n), last = n >= 8;
+    const html = `<div class="chapter"><p class="eyebrow">${last ? 'The end' : `Chapter ${n} complete`}</p><h1>${esc(S.title)}</h1><p class="tagline">${esc(S.tagline)}</p>
+      <h4>Your choices</h4><ul>${S.picks.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
+      ${S.next ? `<p class="dim">${esc(S.next)}</p>` : ''}<nav><button data-m="resume" class="pri">${last ? 'Return to the frontier' : `Begin Chapter ${n + 1}`}</button></nav></div>`;
+    G.mode = 'menu'; showMenu('chapter', { html }); sfx('quest'); emit('save'); return;
+  }
   const f = G.flags, pick = [];
   pick.push(f.ross_calm ? 'Promised Sheriff Ross you came for Daniel, not trouble.' : f.ross_wary ? 'Warned the sheriff that Blackwell would answer.' : 'Pressed Ross on why he let the ranch go.');
   pick.push(f.ranch_access ? 'Bribed your way onto your own land.' : f.fought_blackwell ? 'Shot your way into the Carter barn. Blackwell remembers.' : 'Slipped past Blackwell guards unseen.');
@@ -233,8 +241,7 @@ function chapterEnd(n) {
   const side = [G.quests.q_rancher?.state === 'done' && (f.horses_sold ? 'Sold Abe Mercer\'s horses. He left the valley.' : 'Returned Abe Mercer\'s horses.'), G.quests.q_station?.state === 'done' && (f.hollis_saved ? 'Saved Hollis Grey.' : 'Hollis Grey died.'), G.quests.q_crane?.state === 'done' && (f.crane_friend ? 'Turned Jonah Crane with the truth.' : f.crane_paid ? 'Paid off Jonah Crane.' : f.crane_dead ? 'Killed Jonah Crane in a duel.' : f.crane_disarmed ? 'Disarmed Jonah Crane in a duel.' : 'Lost a duel to Jonah Crane.')].filter(Boolean);
   const html = `<div class="chapter"><p class="eyebrow">Chapter ${n} complete</p><h1>The Return</h1><p class="tagline">Daniel is alive, and on his way to Saint Creek. Somebody ordered the Great Silence — and somebody wants your brother's mind for it.</p>
     <h4>Your choices</h4><ul>${pick.concat(side).map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
-    <p class="dim">Chapter 2 — Survival — comes in the next build. Blackwood Valley stays open: finish side stories, hunt, and find all four Silence Archive records.</p>
-    <nav><button data-m="resume" class="pri">Keep exploring</button></nav></div>`;
+    <nav><button data-m="resume" class="pri">Begin Chapter 2</button></nav></div>`;
   G.mode = 'menu'; showMenu('chapter', { html }); sfx('quest'); emit('save');
 }
 

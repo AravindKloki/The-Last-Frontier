@@ -8,6 +8,7 @@ import { initAudio, updateAudio, sfx, setVolume } from './audio.js';
 import { P, initPlayer, initInput, updatePlayer, keys, tap, clearTaps } from './player.js';
 import * as E from './entities.js';
 import { updateQuests, startQuest, setFlag, addItem, journal, runAfter } from './quests.js';
+import { initChapter2, updateChapter2, syncWorld, chapter2Summary } from './chapter2.js';
 import { initUI, updateHUD, showMenu, hideMenu, openPanel, closePanel, closeDoc, dialogueKey, subtitle } from './ui.js';
 
 const SAVE = 'tlf_save_v1', SET = 'tlf_settings_v1';
@@ -55,6 +56,8 @@ function buildProps() {
   for (const k of ['billboard', 'relay', 'drone', 'bunker']) add(PROPS['shard_' + k], 'Recover Silence Archive record', () => { setFlag('shard_' + k); G.ui.showDoc('shard_' + k); }, () => !G.flags['shard_' + k]);
   add(PROPS.stationBoard, 'Take the handcar to Blackwood', () => P.fastTravel('village'), () => G.flags.station_open);
   add(PROPS.villageRail, 'Take the handcar to Old Pine Station', () => P.fastTravel('station'), () => G.flags.station_open, 3);
+  initChapter2();
+  G.chapterSummary = (n) => (n === 2 ? chapter2Summary() : G.storySummary?.(n));
 }
 
 // ---------- tracking trail for "The Last Rancher" ----------
@@ -95,12 +98,13 @@ function load(data) {
   const p = data.p; Object.assign(P, { hp: p.hp, hunger: p.hunger, focus: p.focus, ammo: p.ammo, weapon: p.weapon });
   P.applyStart({ x: p.x, z: p.z, yaw: p.yaw, mounted: p.mounted, hx: p.hx, hz: p.hz });
   if (G.flags.mercer_ruined && G.mercerSaleSign) G.mercerSaleSign.visible = true;
-  E.spawnAll(); emit('objective');
+  E.spawnAll(); syncWorld(); emit('objective');
+  if (G.quests.q_blood?.state === 'done' && !G.quests.q_c2_sleep) startQuest('q_c2_sleep'); // saves from before Chapter 2 existed
 }
 function newGame() {
   resetState(); env.hour = 16.6; env.wTarget = 'clear'; env.rain = 0; env.fogK = 0; env.cloud = 0;
   if (G.mercerSaleSign) G.mercerSaleSign.visible = false;
-  P.applyStart(null); E.spawnAll();
+  P.applyStart(null); E.spawnAll(); syncWorld();
   startQuest('q_home');
   G.ui.banner('Chapter 1 — The Return', 'Blackwood Valley, 2189. One hundred and seventeen years after the Great Silence.');
   const lines = ['Elias: Eight years. The valley hasn\'t changed.', 'Elias: I have.', 'Hold W to ride, Shift to gallop. Follow the ◆ on your compass.', 'Press J for your journal and M for the map. Esc pauses.'];
@@ -154,6 +158,7 @@ function loop(now) {
     updatePlayer(dt, rdt);
     combat = E.updateEnts(dt);
     updateQuests(dt);
+    updateChapter2(dt);
     if (G.mode === 'play' && G.after.length && !G.dlg) runAfter();
     if ((discT -= rdt) <= 0) {
       discT = 0.5;
@@ -179,4 +184,5 @@ function loop(now) {
 function clearTapsSoft() { tap('KeyE'); tap('KeyF'); tap('Space'); tap('KeyC'); tap('KeyQ'); tap('KeyR'); tap('KeyH'); tap('KeyT'); tap('Digit1'); tap('Digit2'); tap('Digit3'); tap('Tab2'); }
 
 window.__G = G; G.heightAt = heightAt; // handy for debugging in the console
+import('./quests.js').then((Q) => { G.dbg = { Q, E, P, LOC, PROPS }; });
 boot();

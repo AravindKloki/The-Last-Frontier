@@ -62,6 +62,11 @@ export function sfx(name, pos) {
     case 'ui': tone(t, 0.05, 1200, 1000, 0.06, 'sine'); break;
     case 'focus': tone(t, 0.8, 200, 60, 0.3, 'sine'); break;
     case 'heartbeat': tone(t, 0.12, 70, 50, 0.5, 'sine'); tone(t + 0.22, 0.12, 60, 45, 0.4, 'sine'); break;
+    case 'hammer': tone(t, 0.06, 1800, 1200, 0.2, 'square'); tone(t + 0.25, 0.06, 1800, 1200, 0.2, 'square'); noiseHit(t, 0.1, 3000, 0.3, 'highpass'); break;
+    case 'chug': noiseHit(t, 0.18, 380, 0.35 * v, 'lowpass', a.pan); break;
+    case 'trainwhistle': tone(t, 1.4, 520, 510, 0.14, 'sawtooth'); tone(t, 1.4, 650, 640, 0.1, 'sawtooth'); tone(t + 1.6, 1, 520, 500, 0.12, 'sawtooth'); break;
+    case 'crash': noiseHit(t, 2.2, 400, 1, 'lowpass', a.pan); noiseHit(t + 0.2, 1.6, 1600, 0.5, 'lowpass', a.pan); tone(t, 1.2, 90, 30, 0.6, 'sawtooth'); break;
+    case 'siren': tone(t, 1.2, 420, 880, 0.12 * Math.max(v, 0.3), 'sawtooth'); tone(t + 1.2, 1.2, 880, 420, 0.12 * Math.max(v, 0.3), 'sawtooth'); break;
     case 'bell': tone(t, 2.4, 660, 655, 0.15 * v, 'sine'); tone(t, 2, 1320, 1310, 0.05 * v, 'sine'); break;
   }
 }

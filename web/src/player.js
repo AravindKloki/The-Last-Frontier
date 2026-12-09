@@ -279,7 +279,7 @@ export function updatePlayer(dt, rdt) {
   P.model.position.copy(P.pos); P.model.rotation.y = P.yaw;
   const wShow = P.aim > 0.3 || G.time - (P.lastShot || -9) < 2.5 || P.melee > 0 || (G.duel && G.duel.phase !== 'setup') ? P.weapon : null;
   P.aimPitch = G.camPitch;
-  animHuman(P.model, dt, { speed: P.mounted ? 0 : P.speed, crouch: P.crouch, aim: wShow && P.weapon !== 'knife' ? Math.max(P.aim, G.time - (P.lastShot || -9) < 0.6 ? 0.8 : 0) : 0, aimPitch: P.aimPitch, mounted: P.mounted, dead: P.dead, weapon: wShow, melee: P.melee, draw: G.duel && G.duel.phase === 'wait' });
+  animHuman(P.model, dt, { speed: P.mounted ? 0 : P.speed, gait: H.gait, ridePh: H.model.userData.rig.phase, air: !P.onGround && !P.mounted && !P.swim, reload: P.reloadT > 0 ? 1 - P.reloadT / (WEAPONS[P.weapon].reload || 1) : 0, flinch: G.time - P.lastHurt < 0.05 ? 0.6 : 0, crouch: P.crouch, aim: wShow && P.weapon !== 'knife' ? Math.max(P.aim, G.time - (P.lastShot || -9) < 0.6 ? 0.8 : 0) : 0, aimPitch: P.aimPitch, mounted: P.mounted, dead: P.dead, weapon: wShow, melee: P.melee, draw: G.duel && G.duel.phase === 'wait' });
   H.model.position.copy(H.pos); H.model.rotation.y = H.yaw;
   animHorse(H.model, dt, H.speed, H.gait, { graze: !P.mounted && H.speed < 0.2 && !H.called });
   updateCamera(rdt);
