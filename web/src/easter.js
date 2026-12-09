@@ -107,7 +107,8 @@ function carEgg() {
     }
     const lift = -new THREE.Box3().setFromObject(root).min.y; root.children.forEach((c) => (c.position.y += lift));
     m.traverse((o) => { if (o.isMesh) for (const mm of [].concat(o.material)) if (/Light/i.test(mm.name)) { mm.emissive = new THREE.Color(0xfff2c8); mm.emissiveIntensity = 0; E.lights.push(mm); } });
-    for (const s of [-1, 1]) { const l = new THREE.SpotLight(0xfff0d0, 0, 45, 0.45, 0.5, 1.2); l.position.set(s * 0.6, 0.7, 2); l.target.position.set(s * 0.6, 0, 14); root.add(l, l.target); E.lights.push(l); }
+    // headlight beams: additive cones instead of real lights, so switching them on never recompiles the scene's shaders
+    for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.ConeGeometry(1.6, 12, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); b.rotation.x = -Math.PI / 2; b.position.set(s * 0.6, 0.65, 8); b.userData.beam = true; root.add(b); E.lights.push(b); }
     E.car = root; E.root = root; root.userData.dyn = true; scene.add(root);
     E.yaw = Math.PI / 2; const at = F().egg_car_out ? park : inside; root.position.set(at.x, heightAt(at.x, at.z), at.z); root.rotation.y = E.yaw;
     if (F().egg_car_out) E.yaw = root.rotation.y = -Math.PI / 2 + 0.3;
@@ -121,7 +122,7 @@ function carEgg() {
       if (E.tarpT > 1.6) { tarp.visible = false; E.tarpT = 9; if (!F().egg_car) G.ui.hint('Something sleek and silver sleeps under the dust.'); }
     }
     const car = E.car; if (!car) return;
-    const setLights = (v) => { for (const l of E.lights) { if (l.isLight) l.intensity = v * 30; else l.emissiveIntensity = v * 2.5; } };
+    const setLights = (v) => { for (const l of E.lights) { if (l.userData?.beam) l.material.opacity = v * (0.07 + env.night * 0.1); else l.emissiveIntensity = v * 2.5; } };
     if (E.ign > 0) { E.ign -= dt; const flick = E.ign > 1.2 ? (Math.sin(G.time * 40) > 0 ? 0.5 : 0) : 1; setLights(flick); E.on = true; if (E.ign <= 0) { E.ign = 0; startDrive(); } }
     let accel = 0;
     if (E.run) {
@@ -208,7 +209,6 @@ function cityEgg() {
   const t = new THREE.Group(); t.position.set(x, y, z); scene.add(t);
   box(2.6, 0.08, 2.6, 0x5a3e28, 0, 0.92, 0, t, 'plank'); for (const [p, q] of [[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]]) box(0.12, 0.9, 0.12, 0x3a2a1a, p, 0.45, q, t);
   const turn = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.25, 0.08, 32), mat(0x8a7a50, 'metal')); turn.position.y = 1; t.add(turn);
-  const lamp = new THREE.PointLight(0xffe0b0, 0, 6, 1.5); lamp.position.y = 2.6; t.add(lamp);
   const E = { file: 'minicity', pos: new THREE.Vector3(x, 0, z), spin: null };
   PROPS.eggCity = new THREE.Vector3(x, y, z + 1.6);
   G.props.push({ pos: PROPS.eggCity, label: 'Study the model city', r: 2.6, can: () => !!E.spin, use: () => { found('egg_city'); G.ui.subtitle("Elias: Blackwell's tomorrow. Towers and roads... and not one horse.", 5); G.after.push(() => G.ui.showDoc('egg_city')); } });
@@ -216,7 +216,7 @@ function cityEgg() {
     const m = gl.scene; prep(m, { shadow: false, envK: 0.5 }); const sz = sizeOf(m); m.scale.setScalar(2.3 / Math.max(sz.x, sz.z));
     const spin = new THREE.Group(); spin.position.y = 1.05; spin.add(m); t.add(spin); E.spin = spin; spin.userData.dyn = true;
   };
-  E.update = (dt, d) => { if (E.spin) { E.spin.rotation.y += dt * 0.15; lamp.intensity = d < 30 ? 2.5 : 0; } };
+  E.update = (dt) => { if (E.spin) E.spin.rotation.y += dt * 0.15; };
   return E;
 }
 
@@ -234,14 +234,12 @@ function palaceEgg() {
     const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, hx = (bb.max.x - bb.min.x) * sh, hz = (bb.max.z - bb.min.z) * sh;
     colliders.push({ x0: cx - hx, x1: cx + hx, z0: cz - hz, z1: cz + hz, y0: root.position.y - 3, y1: root.position.y + 20 });
     if (gl.animations.length) { E.mixer = new THREE.AnimationMixer(m); for (const a of gl.animations) E.mixer.clipAction(a).play(); }
-    const pl = new THREE.PointLight(0xffc880, 0, 50, 1.5); pl.position.set(L.x, root.position.y + 8, L.z); scene.add(pl); E.light = pl;
     E.root = root;
   };
   E.update = (dt, d) => {
     if (!E.root) return;
     if (d < 300) E.mixer?.update(dt);
     const n = env.night; for (const mm of E.glow) mm.emissiveIntensity = 0.25 + n * 1.6 + Math.sin(G.time * 2 + mm.id) * 0.1 * n;
-    E.light.intensity = d < 200 ? 4 + n * 18 : 0;
     if (d < 48 && G.mode === 'play' && !F().egg_palace) { found('egg_palace'); G.ui.subtitle('Elias: A palace of carved wood, out here in the snow... Daniel would never believe me.', 5.5); }
   };
   return E;
