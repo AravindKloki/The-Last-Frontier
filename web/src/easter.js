@@ -225,12 +225,14 @@ function palaceEgg() {
   const L = LOC.terem;
   const E = { file: 'terem', pos: new THREE.Vector3(L.x, 0, L.z), mixer: null, glow: [] };
   E.onLoad = (gl) => {
-    const m = gl.scene; prep(m, { envK: 0.5 });
-    const sz = sizeOf(m), k = 34 / Math.max(sz.x, sz.z); m.scale.setScalar(k);
-    const root = new THREE.Group(); root.add(m); root.position.set(L.x, heightAt(L.x, L.z) - 0.6, L.z); root.rotation.y = Math.PI * 0.85; scene.add(root);
-    m.traverse((o) => { if (o.isMesh) for (const mm of [].concat(o.material)) if (/LIGHT|YELLOW|pnl_on|screen|RED/i.test(mm.name)) { mm.emissive = mm.color ? mm.color.clone() : new THREE.Color(0xffd080); E.glow.push(mm); } });
+    const m = gl.scene;
+    // the source is a whole snowy mountain diorama: keep the palace, its yard and the falling snow; drop the mountain and base plate
+    const drop = []; m.traverse((o) => { if (o.isMesh && /_(SNOW|GRAY|flat)_0$/.test(o.name)) drop.push(o); }); drop.forEach((o) => o.parent.remove(o));
+    prep(m, { envK: 0.5 }); m.scale.setScalar(1.6);
+    const root = new THREE.Group(); root.add(m); root.position.set(L.x, heightAt(L.x, L.z) + 1.8, L.z); root.rotation.y = Math.PI * 0.85; scene.add(root);
+    m.traverse((o) => { if (o.isMesh) for (const mm of [].concat(o.material)) if (/LIGHT|YELLOW|pnl_on|screen|RED|glass/i.test(mm.name + o.name)) { mm.emissive = mm.color ? mm.color.clone() : new THREE.Color(0xffd080); E.glow.push(mm); } });
     root.updateMatrixWorld(true);
-    const bb = new THREE.Box3().setFromObject(root), sh = 0.32;
+    const bb = new THREE.Box3(); root.traverse((o) => { if (o.isMesh && /FUNDAMENT|YELLOW|glass/.test(o.name)) bb.expandByObject(o); }); const sh = 0.5;
     const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, hx = (bb.max.x - bb.min.x) * sh, hz = (bb.max.z - bb.min.z) * sh;
     colliders.push({ x0: cx - hx, x1: cx + hx, z0: cz - hz, z1: cz + hz, y0: root.position.y - 3, y1: root.position.y + 20 });
     if (gl.animations.length) { E.mixer = new THREE.AnimationMixer(m); for (const a of gl.animations) E.mixer.clipAction(a).play(); }
