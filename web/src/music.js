@@ -107,42 +107,96 @@ const MOODS = {
     play(t, s, ch, bar, b8) { if (s % 8 === 0) { I.pad(t, ch, b8 * 8, 0.03, 360); I.choir(t, [ch[1] + 12, ch[1] + 18], b8 * 8, 0.01); I.timpani(t, ch[0], 0.18); } if (s % 16 === 10) I.bell(t, ch[1] + 30, 0.02); } },
   fire: { bpm: 70, bars: [G_, D, Em, D], play(t, s, ch) { if (s % 2 === 0) I.guitar(t, ch[pickPat[(s / 2) % 8]], 0.07); if (s % 16 === 0) I.harmonica(t + 0.2, ch[2] + 12, 2.2, 0.03); } },
 };
+// Recorded songs (assets/music) for Blackwood Valley and Lone Pine: sparse acoustic guitar and low cello.
+// A track mood plays files instead of the synth band. lp: low-pass cutoff (keeps the campfire minimal);
+// rest: seconds of open air between songs while exploring; fadeIn: seconds to rise from silence.
+const SONG = { fireA: 'assets/music/firelight_a.mp3', fireB: 'assets/music/firelight_b.mp3', stubborn: 'assets/music/stubborn.mp3', doors: 'assets/music/closed_doors.mp3', frost: 'assets/music/frost.mp3', weighted: 'assets/music/weighted_silence.mp3' };
+Object.assign(MOODS, {
+  // Blackwood Valley & Lone Pine: sparse guitar and low cello, plenty of open air
+  opening: { track: [SONG.fireA], vol: 0.85, fadeIn: 2 },
+  valley: { track: [SONG.fireA, SONG.fireB], vol: 0.6, rest: 50 },
+  fireside: { track: [SONG.fireA], vol: 0.38, lp: 900, offset: 20, fadeIn: 4 },
+  epilogueSong: { track: [SONG.fireB], vol: 0.7, fadeIn: 6 },
+  // Willow Flats & the Gathering: tired people stubbornly standing together
+  gathering: { track: [SONG.stubborn], vol: 0.6, rest: 35, fadeIn: 3 },
+  // Saint Creek & Blackwell: surveillance, money and closed doors
+  closedDoors: { track: [SONG.doors], vol: 0.6, rest: 30, fadeIn: 2 },
+  // The North & Hollow Pines: wind-swept, cold, quiet and deliberate
+  frost: { track: [SONG.frost], vol: 0.6, rest: 45, fadeIn: 4 },
+  // Reunion & Dustfall core: bare at first so Daniel's voice and the silence carry; the core starts where brass and pulse build
+  reunionSong: { track: [SONG.weighted], vol: 0.45, fadeIn: 3 },
+  alliance: { track: [SONG.weighted], vol: 0.55, offset: 20, fadeIn: 3, noCarry: true },
+  coreSong: { track: [SONG.weighted], vol: 0.8, offset: 112, fadeIn: 2.5, noCarry: true },
+  dustfall: { track: [SONG.weighted], vol: 0.45, rest: 40, fadeIn: 4 },
+});
+// conversations that carry their own song (keyed by the node the conversation starts on)
+const DLG_CUES = { martha_meet: 'gathering', council: 'gathering', mags_meet: 'closedDoors', evelyn_meet: 'closedDoors', elder_meet: 'frost', brothers: 'reunionSong', core: 'coreSong' };
 // cutscene id → cue
-export const CUES = { opening: 'theme', epilogue: 'theme', reunion: 'elevation', q_c7_alliance: 'elevation', core: 'dread', q_c8_after: 'elegy', q_c2_sleep: 'fire', q_c4_city: 'city', q_c3_gather: 'north', q_c5_road: 'night', q_c6_trust: 'machine' };
+export const CUES = { opening: 'opening', epilogue: 'epilogueSong', reunion: 'reunionSong', q_c7_alliance: 'alliance', core: 'coreSong', q_c8_after: 'elegy', q_c2_sleep: 'fireside', q_c4_city: 'closedDoors', q_c3_gather: 'gathering', q_c5_road: 'frost', q_c6_trust: 'machine' };
 
 // ---------- engine ----------
 const S = { mood: null, want: null, step: 0, next: 0, fade: 0, melT: 0, melI: 0, cycle: 0, start: 0, playing: true };
 export function initMusic(ctx, dest, noiseBuf) {
-  ac = ctx; noise = noiseBuf; out = dest; G.music = S;
+  ac = ctx; noise = noiseBuf; out = dest; G.music = S; S.T = T;
   bus = ac.createGain(); bus.gain.value = 0; bus.connect(out);
   // a small generated hall for everything to sit in
   verb = ac.createConvolver(); const len = ac.sampleRate * 2.6, ir = ac.createBuffer(2, len, ac.sampleRate);
   for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
   verb.buffer = ir; const vg = ac.createGain(); vg.gain.value = 0.55; verb.connect(vg).connect(out);
+  // one streaming <audio> element for the recorded songs, routed through the music bus so settings and fades apply
+  T.el = new Audio(); T.el.crossOrigin = 'anonymous'; T.el.preload = 'auto';
+  T.lp = ac.createBiquadFilter(); T.lp.type = 'lowpass'; T.lp.frequency.value = 20000; T.g = ac.createGain();
+  ac.createMediaElementSource(T.el).connect(T.lp).connect(T.g).connect(bus);
+  T.el.addEventListener('ended', () => { T.playing = false; T.restUntil = ac.currentTime + (MOODS[S.mood]?.rest || 0); T.i++; });
 }
+const T = { el: null, file: null, i: 0, playing: false, restUntil: 0 };
+function trackStart(m, keep) {
+  const list = m.track, file = keep && list.includes(T.file) ? T.file : list[0];
+  T.lp.frequency.setTargetAtTime(m.lp || 20000, ac.currentTime, 0.8);
+  if (keep && file === T.file && T.playing) return; // same song carries on across the cut (opening → valley)
+  T.i = list.indexOf(file); T.file = file; T.el.src = file; T.el.currentTime = m.offset || 0;
+  T.playing = true; T.restUntil = 0; T.el.play().catch(() => { T.playing = false; });
+}
+function trackStop() { if (T.el && !T.el.paused) T.el.pause(); T.playing = false; }
 function regionMood(c) {
   if (c.combat) return 'combat';
   const p = c.pos; if (!p) return 'wild';
   const d = (k) => LOC[k] ? Math.hypot(p.x - LOC[k].x, p.z - LOC[k].z) : 1e9;
-  if (d('saint') < 170 || d('ward') < 160) return 'city';
-  if (d('dustfall') < 140 || d('fort') < 90 || d('transmitter') < 60 || d('relay') < 45 || d('drone') < 40 || d('bunker') < 40) return 'machine';
-  if (p.z > 390) return 'north';
-  for (const k of ['village', 'settle', 'frozen']) if (d(k) < LOC[k].r + 25) return k === 'frozen' ? 'north' : (c.night > 0.6 ? 'night' : 'town');
+  if (d('saint') < 170 || d('ward') < 160 || d('outpost') < 110 || d('checkpoint') < 60) return 'closedDoors';
+  if (d('settle') < LOC.settle.r + 60 || d('eagle') < 90) return 'gathering';
+  if (d('dustfall') < 150) return 'dustfall';
+  if ( d('fort') < 90 || d('transmitter') < 60 || d('relay') < 45 || d('drone') < 40 || d('bunker') < 40) return 'machine';
+  if (p.z > 390) return 'frost';
+  if (d('frozen') < LOC.frozen.r + 60) return 'frost';
+  // Blackwood Valley and Lone Pine: the recorded songs
+  if (d('village') < 330 || d('camp') < 140 || d('ranch') < 160 || d('start') < 220) return 'valley';
   return c.night > 0.55 ? 'night' : 'wild';
 }
 export function updateMusic(c) {
   if (!ac) return;
   const t = ac.currentTime;
-  const want = c.mode === 'cinematic' && G.csCue ? G.csCue : c.mode === 'title' ? 'theme' : regionMood(c);
+  const dlgCue = c.mode === 'dialogue' && DLG_CUES[G.dlg?.start];
+  const want = c.mode === 'cinematic' && G.csCue ? G.csCue : c.mode === 'title' ? 'opening' : dlgCue || regionMood(c);
   // duck under dialogue and the radio voice
-  const level = c.mode === 'dialogue' ? 0.45 : c.mode === 'menu' || c.mode === 'panel' ? 0.6 : 1;
-  if (want !== S.want) { S.want = want; S.fade = t; bus.gain.setTargetAtTime(0, t, want === 'combat' ? 0.12 : 0.5); }
-  if (S.mood !== S.want && t - S.fade > (S.want === 'combat' ? 0.35 : 1.6)) { // switch once the old band has faded
-    S.mood = S.want; S.step = 0; S.next = t + 0.05; S.melI = 0; S.cycle = 0; S.start = t; S.playing = true;
-    S.melT = 1e12;
+  const level = c.mode === 'dialogue' ? (dlgCue ? 0.7 : 0.45) : c.mode === 'menu' || c.mode === 'panel' ? 0.6 : 1;
+  if (want !== S.want) {
+    // a song that continues into the next mood (opening → valley) carries on without a fade
+    const cur = MOODS[S.mood], nxt = MOODS[want], carry = cur?.track && nxt?.track && !nxt.noCarry && T.playing && nxt.track.includes(T.file);
+    S.want = want; S.fade = carry ? -1e9 : t; if (!carry) bus.gain.setTargetAtTime(0, t, want === 'combat' ? 0.12 : 0.5);
   }
-  if (S.mood === S.want) bus.gain.setTargetAtTime(level * (MOODS[S.mood]?.vol || 1), t, 0.6);
+  if (S.mood !== S.want && t - S.fade > (S.want === 'combat' ? 0.35 : 1.6)) { // switch once the old band has faded
+    const carry = S.fade < 0; S.mood = S.want; S.step = 0; S.next = t + 0.05; S.melI = 0; S.cycle = 0; S.start = t; S.playing = true;
+    S.melT = 1e12;
+    const nm = MOODS[S.mood];
+    if (nm.track) trackStart(nm, carry); else trackStop();
+    if (nm.fadeIn && !carry) { bus.gain.cancelScheduledValues(t); bus.gain.setValueAtTime(0.0001, t); bus.gain.linearRampToValueAtTime(level * nm.vol, t + nm.fadeIn); S.hold = t + nm.fadeIn; }
+  }
+  if (S.mood === S.want && !(S.hold > t)) bus.gain.setTargetAtTime(level * (MOODS[S.mood]?.vol || 1), t, 0.6);
   const m = MOODS[S.mood]; if (!m) return;
+  if (m.track) { // songs: next one after a rest of open air
+    if (!T.playing && T.restUntil && t > T.restUntil) { const f = m.track[T.i % m.track.length]; T.file = f; T.el.src = f; T.el.currentTime = 0; T.playing = true; T.restUntil = 0; T.el.play().catch(() => { T.playing = false; }); }
+    return;
+  }
   const b8 = 60 / m.bpm / 2;
   while (S.next < t + 0.2) {
     const s = S.step, bar = Math.floor(s / 8), ch = m.bars[bar % m.bars.length];

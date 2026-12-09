@@ -142,7 +142,7 @@ export function currentObjective() {
 
 // ---------------- dialogue ----------------
 export function startDialogue(nodeId, npc) {
-  G.dlg = { npc, node: null }; G.mode = 'dialogue'; G.ui.dialogueOpen(npc);
+  G.dlg = { npc, node: null, start: nodeId }; G.mode = 'dialogue'; G.ui.dialogueOpen(npc);
   gotoNode(nodeId);
 }
 function gotoNode(id) {
