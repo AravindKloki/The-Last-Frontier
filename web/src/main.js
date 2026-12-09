@@ -12,6 +12,7 @@ import { initChapter2, updateChapter2, syncWorld, chapter2Summary } from './chap
 import { initEaster, updateEaster, getEnvMap } from './easter.js';
 import { initSetpieces, updateSetpieces } from './setpieces.js';
 import { initLandmarks, updateLandmarks } from './landmarks.js';
+import { loadCharacters } from './characters.js';
 import { initUI, updateHUD, showMenu, hideMenu, openPanel, closePanel, closeDoc, dialogueKey, subtitle } from './ui.js';
 
 const SAVE = 'tlf_save_v1', SET = 'tlf_settings_v1';
@@ -39,7 +40,7 @@ function boot() {
   setTimeout(() => {
     buildWorld(scene, q); bar.style.width = '70%';
     initEnv(scene, q); initFx(scene); initUI(); initInput(canvas); initPlayer(scene, camera);
-    G.ent = E; E.spawnAll(scene);
+    G.ent = E; loadCharacters().catch((e) => console.warn('characters', e)); E.spawnAll(scene);
     buildProps(); buildTracks();
     P.applyStart(null);
     env.hour = 18.4;

@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { G, clamp, lerp, damp, dampAngle, angDiff, rng } from './util.js';
 import { heightAt, resolve, losClear, LOC, PROPS, WATER_Y, mat } from './world.js';
 import { makeHuman, animHuman, makeHorse, animHorse, makeAnimal, animAnimal } from './models.js';
+import { dress } from './characters.js';
 import { NPCS, BARKS, WEAPONS } from './data.js';
 import { sfx } from './audio.js';
 import { visibility, env } from './env.js';
@@ -75,6 +76,7 @@ function spawnNPC(def) {
     weapon: def.weapon, wpi: 0, wpt: 0, strafe: 1, strafeT: 0, ko: 0, barkCD: 0, fear: 0, stuck: 0, perT: R() * 0.1,
     patrol: def.patrol ? (Array.isArray(def.patrol) ? def.patrol : loop(def.patrol)) : null, aim: 0, draw: 0,
   };
+  dress(e.model, def.name || def.id, def.sex);
   if (def.ai === 'rider' || def.ai === 'wagon') makeVehicle(e);
   if (def.ai === 'path' || def.ai === 'rider' || def.ai === 'wagon') { e.pi = 1; e.glT = 6 + R() * 4; }
   if (def.hunt) { e.aware = 1; e.state = 'combat'; e.lastSeen = G.player.pos.clone(); e.lastSeenT = G.time; }
