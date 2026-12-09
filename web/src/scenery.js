@@ -97,7 +97,7 @@ function refresh(set, cx, cz, R) {
 export function initScenery(sc) {
   scene = sc;
   const q = G.settings?.quality || 'high';
-  const nearR = q === 'low' ? 90 : q === 'medium' ? 140 : 190;
+  const nearR = q === 'low' ? 60 : q === 'medium' ? 100 : 160;
   Promise.all(['fir', 'broadleaf'].map((n) => loader.loadAsync(`assets/models/${n}.glb`))).then(([fir, broad]) => {
     const firAll = variants(fir.scene, (n) => /LOD[23]$/.test(n), /Brunch|Billboard/i);
     const firNear = firAll.filter((v) => /LOD2$/.test(v.name)).sort((a, b) => a.name.localeCompare(b.name));

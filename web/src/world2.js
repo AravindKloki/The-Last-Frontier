@@ -2,6 +2,7 @@
 // story state (the camp, the trestle repair, the train wreck, outpost lights) are kept in G.c2 and toggled by
 // chapter2.js from the save's flags, so a loaded game always shows the world exactly as the player left it.
 import * as THREE from '../vendor/three.module.min.js';
+import { vlight } from './lights.js';
 import { G, lerp } from './util.js';
 import {
   heightAt, LOC, PROPS, colliders, addObst, mat, windowMat, box, signTex, building, inst, pushInst, fence, campfire, tent, prop, signpost, toWorld,
@@ -185,7 +186,7 @@ export function buildChapter2(scene, R) {
   for (const [fx, fz] of [[op.x - 20, op.z], [op.x + 4, op.z - 4], [op.x + 4, op.z + 22], [op.x - 6, op.z - 24]]) {
     const f = grp(scene, fx, fz); box(0.18, 6, 0.18, 0x3a3a3a, 0, 3, 0, f, 'metal');
     const lm = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.4, 0.4), new THREE.MeshBasicMaterial({ color: 0xfff4d0 })); lm.position.y = 6; f.add(lm);
-    const pl = new THREE.PointLight(0xfff0d0, 0, 34, 1.4); pl.position.y = 5.6; f.add(pl); c2.floods.push({ lm, pl }); addObst(fx, fz, 0.3, 6);
+    const pl = vlight(0xfff0d0, 0, 34, 1.4); pl.position.y = 5.6; f.add(pl); c2.floods.push({ lm, pl }); addObst(fx, fz, 0.3, 6);
   }
   const siren = grp(scene, op.x - 8, op.z + 4); box(0.2, 7, 0.2, 0x3a3a3a, 0, 3.5, 0, siren, 'metal'); const horn = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.9, 10, 1, true), mat(0x8a8f94, 'metal')); horn.rotation.z = Math.PI / 2; horn.position.set(0.4, 7, 0); siren.add(horn);
   for (let i = 0; i < 6; i++) sigilCrate(scene, op.x - 4 + (i % 3) * 1.5, op.z - 6 + Math.floor(i / 3) * 1.3, 0, 0.9);

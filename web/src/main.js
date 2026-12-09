@@ -15,8 +15,11 @@ import { initLandmarks, updateLandmarks } from './landmarks.js';
 import { initScenery, updateScenery } from './scenery.js';
 import { initHorses } from './horses.js';
 import { updatePad } from './gamepad.js';
+import { initLights, updateLights } from './lights.js';
+import { initCull, updateCull } from './cull.js';
 import { initStory, updateStory, syncStory } from './story.js';
 import './life.js';
+import './script.js';
 import { initCutscenes, updateCutscene, playCutscene } from './cutscene.js';
 import { loadCharacters } from './characters.js';
 import { initUI, updateHUD, showMenu, hideMenu, openPanel, closePanel, closeDoc, dialogueKey, subtitle } from './ui.js';
@@ -34,12 +37,12 @@ let renderer, scene, camera;
 
 function boot() {
   const q = G.settings.quality;
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: q !== 'low', powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: q !== 'low', powerPreference: 'high-performance' }); G.renderer = renderer;
   renderer.setPixelRatio(Math.min(devicePixelRatio, q === 'high' ? 2 : q === 'medium' ? 1.5 : 1));
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = q !== 'low'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  scene = new THREE.Scene();
+  scene = new THREE.Scene(); initLights(scene); initCull(scene);
   camera = new THREE.PerspectiveCamera(G.settings.fov, innerWidth / innerHeight, 0.1, 2000);
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
   bar.style.width = '20%';
@@ -190,7 +193,8 @@ function loop(now) {
     if ((saveT -= rdt) <= 0 && G.mode === 'play') { saveT = 90; save(); }
   } else if (G.mode === 'cinematic') {
     // the world keeps living behind the camera: people walk, trees swap, the story's pieces animate
-    G.time += rdt; E.updateEnts(rdt); updateScenery(rdt, camera); updateSetpieces(); updateLandmarks(rdt); updateStory(rdt);
+    const cdt = rdt * (G.csSlow || 1); // slow-motion shots slow the living world behind the camera
+    G.time += cdt; E.updateEnts(cdt); updateScenery(cdt, camera); updateSetpieces(); updateLandmarks(cdt); updateStory(cdt);
     updateCutscene(rdt);
   } else if (G.mode === 'title') {
     titleA += rdt * 0.03; G.time += rdt;
@@ -202,6 +206,7 @@ function loop(now) {
   updateFx(dt);
   updateAudio(rdt, { combat, rain: env.rain, speed: P.speed, altitude: P.pos.y, inTown: Math.hypot(P.pos.x, P.pos.z) < 90 });
   updateHUD(rdt);
+  updateLights(camera); updateCull(rdt, camera);
   renderer.render(scene, camera);
   clearTapsSoft();
 }

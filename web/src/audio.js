@@ -72,6 +72,26 @@ export function sfx(name, pos) {
     case 'holo': tone(t, 3, 180, 720, 0.08 * v, 'sine'); tone(t + 0.2, 2.8, 362, 1450, 0.04 * v, 'triangle'); noiseHit(t, 3, 5000, 0.05 * v, 'highpass', a.pan); break;
     case 'egg': [784, 988, 1175, 1568].forEach((f, i) => tone(t + i * 0.09, 0.9, f, f, 0.09, 'triangle')); break;
     case 'bell': tone(t, 2.4, 660, 655, 0.15 * v, 'sine'); tone(t, 2, 1320, 1310, 0.05 * v, 'sine'); break;
+    // ---- cutscene sound design (storyboard bible cues) ----
+    case 'gust': noiseHit(t, 3.2, 380, 0.22, 'bandpass'); noiseHit(t + 0.8, 2.6, 900, 0.08, 'bandpass'); break;
+    case 'gale': for (let i = 0; i < 3; i++) noiseHit(t + i * 1.4, 3, 520 + i * 160, 0.28, 'bandpass'); break;
+    case 'anvil': tone(t, 0.9, 1250, 1240, 0.12, 'triangle'); tone(t, 0.6, 2980, 2950, 0.05, 'sine'); noiseHit(t, 0.06, 3000, 0.25, 'highpass'); break;
+    case 'wire': tone(t, 0.5, 2200, 900, 0.07, 'sawtooth'); noiseHit(t, 0.05, 4000, 0.2, 'highpass'); break;
+    case 'subbass': { const o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 28; o2.frequency.value = 56.4; o.type = o2.type = 'sine';
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5, t + 2.5); g.gain.linearRampToValueAtTime(0.0001, t + 6.5); o.connect(g); o2.connect(g); g.connect(sfxBus); o.start(t); o2.start(t); o.stop(t + 6.6); o2.stop(t + 6.6); break; }
+    case 'hum': tone(t, 6, 60, 60, 0.05, 'sawtooth'); tone(t, 6, 120, 120, 0.03, 'sine'); break;
+    case 'paper': for (let i = 0; i < 4; i++) noiseHit(t + i * 0.09 + Math.random() * 0.05, 0.12, 5000, 0.07, 'highpass'); break;
+    case 'crackle': for (let i = 0; i < 9; i++) noiseHit(t + Math.random() * 2, 0.03, 2500 + Math.random() * 2500, 0.06 + Math.random() * 0.08, 'highpass'); noiseHit(t, 2.2, 300, 0.05, 'lowpass'); break;
+    case 'clatter': noiseHit(t, 0.12, 2600, 0.22, 'bandpass'); tone(t, 0.15, 900, 600, 0.06, 'square'); break;
+    case 'tram': tone(t, 1.6, 1046, 1040, 0.08, 'sine'); tone(t + 0.35, 1.6, 1046, 1040, 0.07, 'sine'); noiseHit(t, 2.5, 200, 0.12, 'lowpass'); break;
+    case 'boots': for (let i = 0; i < 8; i++) noiseHit(t + i * 0.5, 0.1, 380, 0.3, 'lowpass'); break;
+    case 'wood': noiseHit(t, 0.5, 700, 0.6, 'lowpass'); noiseHit(t + 0.05, 0.3, 2400, 0.2, 'bandpass'); tone(t, 0.25, 160, 60, 0.3, 'triangle'); break;
+    case 'bolt': tone(t, 0.05, 1700, 1300, 0.14, 'square'); tone(t + 0.12, 0.06, 1100, 800, 0.14, 'square'); noiseHit(t + 0.12, 0.08, 3000, 0.15, 'highpass'); break;
+    case 'ring': tone(t, 3.5, 3950, 3940, 0.025, 'sine'); break;
+    case 'chime': [880, 1320, 1760].forEach((f, i) => tone(t + i * 0.06, 2.2, f, f * 0.998, 0.05, 'sine')); break;
+    case 'static': noiseHit(t, 1.2, 2200, 0.12, 'bandpass'); tone(t + 0.2, 0.08, 800, 800, 0.05, 'square'); break;
+    case 'servo': tone(t, 1.6, 70, 140, 0.18, 'sawtooth'); noiseHit(t, 1.6, 420, 0.3, 'lowpass'); tone(t + 1.6, 0.3, 90, 40, 0.4, 'triangle'); break;
+    case 'birds': for (let i = 0; i < 5; i++) { const f = 2600 + Math.random() * 1600, s0 = t + Math.random() * 2.5; tone(s0, 0.09, f, f * 1.3, 0.04, 'sine'); tone(s0 + 0.12, 0.08, f * 1.2, f * 0.9, 0.035, 'sine'); } break;
   }
 }
 

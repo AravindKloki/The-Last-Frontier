@@ -3,6 +3,7 @@
 // Pieces whose look follows the story (Blackwood's barricades and fires, the vault door, the transmitter relays,
 // the ORACLE core) are kept in G.c3 and toggled by chapters.js from the save's flags.
 import * as THREE from '../vendor/three.module.min.js';
+import { vlight } from './lights.js';
 import { G } from './util.js';
 import { heightAt, LOC, PROPS, colliders, addObst, mat, windowMat, glowMat, box, signTex, building, fence, campfire, tent, prop, signpost, toWorld } from './world.js';
 import { sigilTex } from './world2.js';
@@ -54,13 +55,13 @@ export function buildLate(scene, R) {
   // Tower 9: a lattice spire with a slowly turning ring of light
   const t9 = grp(scene, sx, sz - 52); lattice(t9, 46, 3.2, 0x4a4e54);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.35, 8, 28), new THREE.MeshBasicMaterial({ color: 0x6ff0e6 })); ring.position.y = 40; ring.rotation.x = Math.PI / 2; t9.add(ring); c3.ring = dyn(ring);
-  const tl = new THREE.PointLight(0x6ff0e6, 0, 120, 1.4); tl.position.y = 40; t9.add(tl); c3.towerLight = tl;
+  const tl = vlight(0x6ff0e6, 0, 120, 1.4); tl.position.y = 40; t9.add(tl); c3.towerLight = tl;
   addObst(sx, sz - 52, 4, 46); PROPS.tower9 = v3(sx + 5, sz - 46);
   prop(scene, 'terminal', PROPS.tower9.x, PROPS.tower9.z, Math.PI);
   // gas lamps along both streets; they make the city glow at night
   for (let x = -48; x <= 52; x += 12) { prop(scene, 'lamp', sx + x, sz - 4.5); prop(scene, 'lamp', sx + x + 6, sz + 6); }
   for (let z = -40; z <= 30; z += 14) prop(scene, 'lamp', sx + 5, sz + z);
-  const cl = new THREE.PointLight(0xffb070, 0, 70, 1.5); cl.position.set(sx, heightAt(sx, sz) + 6, sz); scene.add(cl); c3.cityLight = cl;
+  const cl = vlight(0xffb070, 0, 70, 1.5); cl.position.set(sx, heightAt(sx, sz) + 6, sz); scene.add(cl); c3.cityLight = cl;
   // city wall of timber palisade, broken by the east checkpoint gate and a south road
   const pal = (x0, z0, x1, z1) => { fence([[x0, z0], [x1, z1]]); wall(x0 - 0.4, z0 - 0.4, x1 + 0.4, z1 + 0.4, 2.6); };
   pal(sx - 64, sz - 44, sx - 64, sz + 44); pal(sx - 64, sz + 44, sx + 64, sz + 44); pal(sx + 64, sz + 10, sx + 64, sz + 44); pal(sx + 64, sz - 44, sx + 64, sz - 10);
@@ -124,7 +125,7 @@ export function buildLate(scene, R) {
   const ant = grp(scene, dx + 20, dz - 20); lattice(ant, 30, 2);
   const coreHall = building(scene, { x: dx - 2, z: dz + 8, yaw: 0, w: 14, d: 10, h: 7, wall: 0x6a6e72, roof: 0x3a3e42, open: true });
   const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1.4, 2), new THREE.MeshBasicMaterial({ color: 0x6ff0e6 })); core.position.copy(toWorld(coreHall, 0, 2.6, -1.6)); scene.add(core); c3.core = dyn(core);
-  const coreL = new THREE.PointLight(0x6ff0e6, 3, 30, 1.6); coreL.position.copy(core.position); scene.add(coreL); c3.coreLight = coreL;
+  const coreL = vlight(0x6ff0e6, 3, 30, 1.6); coreL.position.copy(core.position); scene.add(coreL); c3.coreLight = coreL;
   PROPS.oracle = toWorld(coreHall, 0, 0, 1.2); prop(scene, 'terminal', PROPS.oracle.x, PROPS.oracle.z, Math.PI);
   const sig = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshLambertMaterial({ map: sigilTex() })); sig.position.copy(toWorld(coreHall, 0, 4.6, -4.8)); scene.add(sig);
   const dsign = new THREE.Mesh(new THREE.PlaneGeometry(4, 0.9), new THREE.MeshLambertMaterial({ map: signTex('DUSTFALL — ORACLE CONTINUITY', '#2a2e32', '#e0e4e8'), side: THREE.DoubleSide }));

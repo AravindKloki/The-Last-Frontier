@@ -50,6 +50,26 @@ function prep(root, { snow = 0, envK = 0.35 } = {}) {
   });
 }
 
+// ---- level of detail: a site first loads a simplified copy (<name>_far.glb, ~7% of the triangles, 256 px textures);
+// the full scan streams in when the player comes within `near` metres and replaces it, and hands back when they leave
+async function farFirst(site, name, opts, noCull = false) {
+  const m = (await loader.loadAsync(`assets/models/${name}_far.glb`)).scene; prep(m, opts);
+  if (noCull) m.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+  site.lod = { name, opts, noCull, near: site.near || 380 };
+  return m;
+}
+function lodTick(s, d) {
+  const L = s.lod; if (!L || !s.root) return;
+  if (!L.full && !L.loading && d < L.near) {
+    L.loading = true;
+    loader.loadAsync(`assets/models/${L.name}.glb`).then((g) => {
+      const m = g.scene; prep(m, L.opts); if (L.noCull) m.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+      m.position.copy(s.root.position); m.rotation.copy(s.root.rotation); m.scale.copy(s.root.scale); m.visible = false; scene.add(m); L.full = m;
+    }).catch((e) => console.warn('landmark lod', e));
+  }
+  if (L.full) { const near = d < L.near + (L.full.visible ? 60 : 0); L.full.visible = near && s.root.parent !== null; L.farHidden = near; }
+}
+
 // ---- baked walkable ground ----
 async function overlay(name, root, scale, drop = 0) {
   const buf = await (await fetch(`assets/models/${name}.bin`)).arrayBuffer();
@@ -161,7 +181,7 @@ function fortress() {
   PROPS.fortressGate = new THREE.Vector3(L.x + 8, heightAt(L.x + 8, L.z - 92), L.z - 92); // outside the south wall, facing Hollow Pines' road
   PROPS.fortressCompact = new THREE.Vector3(L.x, base, L.z);
   site.build = async () => {
-    const g = await loader.loadAsync('assets/models/monteriggioni.glb'), m = g.scene; prep(m, { snow: 0.5 });
+    const m = await farFirst(site, 'monteriggioni', { snow: 0.5 });
     m.scale.setScalar(S); m.position.set(L.x, base + 1.01 * S - 1.4, L.z); scene.add(m);
     site.ov = await overlay('monteriggioni', m, S);
     site.inside = plateau(site.ov, 0.3, (x, z) => -Math.hypot(x, z) * S * 0.2);
@@ -203,7 +223,7 @@ function eagle() {
   PROPS.liftTop = new THREE.Vector3(L.x + 5, terrainAt(L.x + 5, L.z), L.z);
   PROPS.warTable2 = new THREE.Vector3(L.x + 2, camp.y, L.z - 2);
   site.build = async () => {
-    const g = await loader.loadAsync('assets/models/eze.glb'), m = g.scene; prep(m, { snow: 0 });
+    const m = await farFirst(site, 'eze', { snow: 0 }, true);
     m.scale.setScalar(S); m.rotation.y = -Math.PI / 2;
     m.position.set(site.pos.x, 40 + 10859 * S, site.pos.z); scene.add(m); // its ragged underside hides behind the ridge
     m.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
@@ -225,7 +245,7 @@ function ward() {
   pbox(1.6, 0.25, 1.6, 0x3a2e24, 0, 0.12, 0, h); pbox(0.1, 0.9, 0.1, 0x8a7a5a, 0.7, 0.45, 0.7, h);
   const lamp = pbox(0.25, 0.3, 0.25, 0xffb050, 0.7, 1, 0.7, h); lamp.material = new THREE.MeshBasicMaterial({ color: 0xffb050 });
   site.build = async () => {
-    const g = await loader.loadAsync('assets/models/lowerward.glb'), m = g.scene; prep(m);
+    const m = await farFirst(site, 'lowerward', {});
     m.position.set(L.x, base + 3.5, L.z); m.rotation.y = 0.35; scene.add(m);
     return m;
   };
@@ -239,13 +259,21 @@ function ward() {
 }
 
 export function updateLandmarks(dt) {
-  U.lit.value = THREE.MathUtils.lerp(1, 0.2, env.night) * (1 - env.cloud * 0.18 - env.rain * 0.1);
+  // unlit scans follow the real light: full only with the sun well up, dimming through dusk into night
+  const sunUp = THREE.MathUtils.smoothstep(env.sunDir.y, -0.05, 0.45);
+  U.lit.value = THREE.MathUtils.lerp(0.2, 0.92, sunUp) * (1 - env.night * 0.25) * (1 - env.cloud * 0.18 - env.rain * 0.1);
   if (waterMesh?.material.isMeshStandardMaterial) waterMesh.material.envMapIntensity = 0.9 * (1 - 0.85 * env.night) * (1 - env.cloud * 0.3);
   const P = G.player?.pos; if (!P) return;
   for (const s of sites) {
     const d = Math.hypot(P.x - s.pos.x, P.z - s.pos.z);
     if (!s.root && !s.loading && d < s.dist) { s.loading = true; s.build().then((r) => { s.root = r; }).catch((e) => console.warn('landmark', e)); }
-    if (s.root) { const v = d < s.cull; if (s.root.visible !== v) s.root.visible = v; if (v) s.tick?.(dt); }
+    if (s.root) {
+      lodTick(s, d);
+      const v = d < s.cull, farV = v && !s.lod?.farHidden;
+      if (s.root.visible !== farV) s.root.visible = farV;
+      if (s.lod?.full && !v) s.lod.full.visible = false;
+      if (v) s.tick?.(dt);
+    }
     const de = s.enterAt ? Math.hypot(P.x - s.enterAt.x, P.z - s.enterAt.z) : d;
     if (s.enter && s.root && de < (s.enterD || 70) && G.mode === 'play') { s.enter(); s.enter = null; }
   }

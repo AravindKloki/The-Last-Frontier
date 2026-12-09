@@ -66,6 +66,19 @@ function pickVoice(lang, g, slot) {
 export const hasTamilVoice = () => voices.some((v) => v.lang?.toLowerCase().startsWith('ta'));
 
 // who: speaker name (English), en: English source text, shown: the text as displayed (Tamil or English)
+// voice direction per English line, filled from the script (script.js); shapes the device voice when no clip exists
+export const DIR = {};
+function directed(en) {
+  const d = (DIR[en] || '').toLowerCase(); let rate = 1, pitch = 1, vol = 1;
+  if (/whisper|hush|quiet|soft|murmur|under (his|her) breath/.test(d)) { rate *= 0.92; vol *= 0.75; }
+  if (/slow|weary|somber|sombre|reflective|grave|lingering|tired|sad|heavy|ceremonial|measured/.test(d)) rate *= 0.88;
+  if (/urgent|sharp|fast|breathless|quick|panic|frantic|excited|clipped|brisk/.test(d)) rate *= 1.12;
+  if (/ominous|low|deep|menac|growl|cold/.test(d)) pitch *= 0.9;
+  if (/warm|bright|cheer|hopeful|playful/.test(d)) pitch *= 1.05;
+  if (/synthetic|flat|robotic|mechanical/.test(d)) { pitch *= 0.8; rate *= 0.9; }
+  if (/shout|yell|furious|angry|commanding/.test(d)) { rate *= 1.05; vol *= 1.1; }
+  return { rate, pitch, vol };
+}
 export function speak(who, en, shown) {
   if (!G.settings || G.settings.voice === 'off' || (G.settings.volume ?? 1) <= 0) return;
   const ta = G.settings.lang !== 'en';
@@ -85,10 +98,13 @@ export function speak(who, en, shown) {
   // a female voice pushed down an octave sounds wrong: keep pitch near 1 when no gendered voice was found
   const gendered = v && (p.g === 'f' ? FEM_V : MALE_V).test(v.name);
   u.pitch = Math.max(0.1, Math.min(2, gendered ? p.pitch : 1 + (p.pitch - 1) * 0.5));
-  u.rate = p.rate * (G.settings.voiceRate || 1);
-  u.volume = Math.min(1, (G.settings.volume ?? 1) * (G.settings.voiceVol ?? 1));
+  const dv = directed(en); u.pitch = Math.max(0.1, Math.min(2, u.pitch * dv.pitch));
+  u.rate = p.rate * dv.rate * (G.settings.voiceRate || 1);
+  u.volume = Math.min(1, (G.settings.volume ?? 1) * (G.settings.voiceVol ?? 1) * dv.vol);
   S.speak(u);
 }
 // "Elias: some line" -> ['Elias', 'some line']; lines without a speaker are narration
 export function splitSpeaker(s) { const m = /^([^:]{1,28}):\s+(.*)$/s.exec(s || ''); return m ? [m[1], m[2]] : ['', s || '']; }
+// true while a voice line is still being spoken (clip or device voice): cutscenes hold the shot until it ends
+export function voiceBusy() { return !!(audio && !audio.paused && !audio.ended && audio.currentTime < (audio.duration || 1e9) - 0.05) || !!S?.speaking; }
 export function hush() { S?.cancel(); audio?.pause(); }

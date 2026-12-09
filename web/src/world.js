@@ -1,5 +1,6 @@
 // Blackwood Valley: terrain, river, roads, vegetation, settlements, colliders and line-of-sight.
 import * as THREE from '../vendor/three.module.min.js';
+import { vlight } from './lights.js';
 import { clamp, lerp, smoothstep, fbm, rng, G } from './util.js';
 import { triplanar, waterNormals } from './tex.js';
 import { buildChapter2 } from './world2.js';
@@ -317,7 +318,7 @@ export function campfire(scene, x, z, light = true) {
   const f = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.1, 7), new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.9 }));
   const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.8, 6), new THREE.MeshBasicMaterial({ color: 0xffd060, transparent: true, opacity: 0.9 })); f2.position.y = 0.5; g.add(f2);
   f.position.y = 0.6; g.add(f); f.userData.dyn = true;
-  let pl = null; if (light) { pl = new THREE.PointLight(0xff8840, 6, 22, 1.6); pl.position.y = 1.4; g.add(pl); }
+  let pl = null; if (light) { pl = vlight(0xff8840, 6, 22, 1.6); pl.position.y = 1.4; g.add(pl); }
   fires.push({ f, pl, x, z, g }); addObst(x, z, 0.8, 1);
   return g;
 }
@@ -460,7 +461,7 @@ export function buildWorld(scene, quality) {
   for (const [a, b2] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(0.3, 8, 0.3, 0x4a3a2c, a * 1.6, 4, b2 * 1.6, wt);
   const tank = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 3.4, 14), mat(0x6a4e34)); tank.position.y = 9.6; tank.castShadow = true; wt.add(tank); addObst(66, 30, 2.6, 12);
   for (const x of [-48, -24, 0, 24, 48]) { prop(scene, 'lamp', x, 7.5); prop(scene, 'lamp', x + 12, -7.5); }
-  const hl = new THREE.PointLight(0xffa860, 0, 30, 1.5); hl.position.set(42, heightAt(42, 6) + 3, 6); scene.add(hl); G.saloonLight = hl;
+  const hl = vlight(0xffa860, 0, 30, 1.5); hl.position.set(42, heightAt(42, 6) + 3, 6); scene.add(hl); G.saloonLight = hl;
   for (const x of [32, 52]) { const r = new THREE.Group(); r.position.set(x, heightAt(x, 7), 6.5); scene.add(r); box(3, 0.12, 0.12, 0x4a3a2c, 0, 1, 0, r); box(0.12, 1, 0.12, 0x4a3a2c, -1.4, 0.5, 0, r); box(0.12, 1, 0.12, 0x4a3a2c, 1.4, 0.5, 0, r); }
   signpost(scene, -60, 6, [['Carter Ranch', -2.3], ['Mercer Ranch', Math.PI / 2 + 0.2]]);
   signpost(scene, 60, -6, [['Redrock Gulch', 0.8], ['Old Pine Station', -0.6]]);

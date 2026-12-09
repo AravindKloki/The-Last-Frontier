@@ -6,14 +6,14 @@ import { G } from './util.js';
 import { DIALOGUE, BARKS, NAMES } from './data.js';
 import { SCENES } from './cutscene.js';
 import { tr } from './i18n.js';
-import { lineId, splitSpeaker } from './voice.js';
+import { lineId, splitSpeaker, DIR } from './voice.js';
 
 export function collectLines() {
   const out = new Map();
   const add = (speaker, en, ta) => {
     if (!en || typeof en !== 'string') return;
     const id = lineId(en); if (out.has(id)) return;
-    out.set(id, { id, speaker: NAMES?.[speaker] || speaker || 'narrator', en, ta: ta || tr(en) });
+    out.set(id, { id, speaker: NAMES?.[speaker] || speaker || 'narrator', en, ta: ta || tr(en), dir: DIR[en] || '' });
   };
   for (const n of Object.values(DIALOGUE)) for (const l of n.lines || []) add(l[0], l[1]);
   for (const [k, b] of Object.entries(BARKS)) for (const list of Array.isArray(b) ? [b] : Object.values(b)) for (const l of list) add(k, l);

@@ -3,6 +3,7 @@
 // frequency follows ground speed so feet don't skate, and secondary motion (breathing, hip sway, counter-twist,
 // turn lean, head look, flinch) is layered on top. Surfaces use model-space cloth/hide detail from tex.js.
 import * as THREE from '../vendor/three.module.min.js';
+import { vlight } from './lights.js';
 import { mat } from './world.js';
 import { lerp, damp, clamp, angDiff } from './util.js';
 
@@ -61,7 +62,7 @@ export function makeHuman(o = {}) {
   part(GEO.box, 0x2b2b2e, rifle, 0, 0.02, 0.35, 'limb', 0.035, 0.05, 0.75, 'metal'); part(GEO.box, 0x6a4426, rifle, 0, -0.02, -0.12, 'limb', 0.05, 0.1, 0.36, 'grain');
   const knife = grp(R.hand, 0, -0.03, 0.02); part(GEO.box, 0xc9cdd0, knife, 0, 0, 0.14, 'limb', 0.015, 0.04, 0.22, 'metal');
   gun.visible = rifle.visible = knife.visible = false;
-  const muzzle = new THREE.PointLight(0xffc070, 0, 8, 2); muzzle.position.set(0, 0, 0.5); R.hand.add(muzzle);
+  const muzzle = vlight(0xffc070, 0, 8, 2); muzzle.position.set(0, 0, 0.5); R.hand.add(muzzle);
   root.userData.rig = { body, hips, spine, chest, neck, head, hat, skirt, L, R, LL, RL, gun, rifle, knife, holster, muzzle, phase: Math.random() * 6, fall: 0, sp: 0, t: Math.random() * 10, prevYaw: null, lean: 0, look: 0, lookT: 0, lookTgt: 0, fallDir: Math.random() < 0.5 ? 1 : -1, flinch: 0, air: 0 };
   return root;
 }
