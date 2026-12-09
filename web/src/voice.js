@@ -25,6 +25,21 @@ const LEADS = {
   cole: { g: 'm', pitch: 0.6, rate: 0.95, slot: 1 },
   crane: { g: 'm', pitch: 0.75, rate: 1.05, slot: 2 },
   oracle: { g: 'f', pitch: 0.55, rate: 0.85, slot: 0 },
+  // the rest of the named cast (docs/CHARACTER_VOICES.md): each gets its own pitch/rate so no two sound alike
+  martha: { g: 'f', pitch: 1.0, rate: 1.06, slot: 2 },
+  marcus: { g: 'm', pitch: 0.86, rate: 1.02, slot: 4 },
+  evelyn: { g: 'f', pitch: 1.1, rate: 1.1, slot: 3 },
+  vance: { g: 'm', pitch: 1.02, rate: 1.16, slot: 5 },
+  amos: { g: 'm', pitch: 0.74, rate: 0.84, slot: 6 },
+  abe: { g: 'm', pitch: 0.76, rate: 0.88, slot: 5 },
+  hollis: { g: 'm', pitch: 0.9, rate: 0.9, slot: 6 },
+  kessler: { g: 'm', pitch: 0.8, rate: 0.98, slot: 3 },
+  elder: { g: 'm', pitch: 0.62, rate: 0.82, slot: 4 },
+  mags: { g: 'f', pitch: 1.12, rate: 1.08, slot: 4 },
+  tom: { g: 'm', pitch: 1.12, rate: 1.08, slot: 6 },
+  pike: { g: 'm', pitch: 0.98, rate: 1.0, slot: 3 },
+  hank: { g: 'm', pitch: 0.84, rate: 1.04, slot: 5 },
+  narrator: { g: 'm', pitch: 0.7, rate: 0.9, slot: 4 },
 };
 const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 // a line's clip id: hash of its exact English text (Tamil clips share the id of their English source line)
