@@ -29,7 +29,9 @@ import { initUI, updateHUD, showMenu, hideMenu, openPanel, closePanel, closeDoc,
 
 const SAVE = 'tlf_save_v1', SET = 'tlf_settings_v1';
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
-Object.assign(G.settings, { difficulty: 'normal', lang: 'ta' }, store.get(SET) || {});
+// phones and tablets start on low graphics (they can raise it in Settings); desktops keep the default
+const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
+Object.assign(G.settings, { difficulty: 'normal', lang: 'ta' }, phone ? { quality: 'low' } : {}, store.get(SET) || {});
 document.documentElement.lang = G.settings.lang;
 G.after = []; G.entState = {}; G.props = []; G.env = env;
 G.hasSave = () => !!store.get(SAVE);

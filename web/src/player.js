@@ -232,11 +232,17 @@ function fastTravel(to) {
 
 // ---------------- per-frame update ----------------
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), desired = new THREE.Vector3();
+// time of the last deliberate camera move: while the player is looking around the camera is theirs,
+// otherwise it drifts back in behind them (no fighting the mouse, no circling when only the stick is used)
+let lookClock = 0, lastLook = -9;
+const idleLook = () => lookClock - lastLook;
 export function updatePlayer(dt, rdt) {
   readPad();
   const sens = 0.0022 * G.settings.sens * (P.aim > 0.5 ? 0.6 : 1);
   let lx = mdx, ly = mdy; mdx = mdy = 0;
   if (pad) { lx += pad.rx * 900 * rdt; ly += pad.ry * 700 * rdt; }
+  lookClock += rdt;
+  if (Math.abs(lx) + Math.abs(ly) > 0.6) lastLook = lookClock;
   if (G.mode === 'play' && !P.dead) { G.camYaw -= lx * sens; G.camPitch = clamp(G.camPitch - ly * sens * (G.settings.invert ? -1 : 1), -1.0, 0.75); }
   const play = G.mode === 'play' && !P.dead;
   const inF = play && !G.duel ? (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) - (pad ? pad.ly : 0) - stick.y : 0;
@@ -319,7 +325,9 @@ function footUpdate(dt, inF, inS, sprint, play) {
   if (P.pos.y <= floor) { if (!P.onGround && P.vel.y < -14) P.damage((-P.vel.y - 14) * 6); P.pos.y = floor; P.vel.y = 0; P.onGround = true; } else if (P.pos.y > floor + 0.3) P.onGround = false;
   P.speed = Math.hypot(P.vel.x, P.vel.z);
   if (P.aim > 0.3 || G.time - (P.lastShot || -9) < 0.5 || P.melee > 0) P.yaw = dampAngle(P.yaw, G.camYaw, 18, dt);
-  else if (P.speed > 0.3) P.yaw = dampAngle(P.yaw, Math.atan2(P.vel.x, P.vel.z), 10, dt);
+  else if (P.speed > 0.3) P.yaw = dampAngle(P.yaw, Math.atan2(P.vel.x, P.vel.z), 12, dt);
+  // walking forward without touching the camera: it swings round behind the player, so the stick alone can steer
+  if (P.aim < 0.3 && inF > 0.2 && P.speed > 1 && idleLook() > 1.1) G.camYaw = dampAngle(G.camYaw, P.yaw, 1.1 + P.speed * 0.12, dt);
   P.stepPh += P.speed * dt * 0.55; if (P.stepPh > 1) { P.stepPh = 0; if (P.onGround && !P.crouch) sfx('step'); if (P.sprinting) noise(P.pos, 9, 'step'); }
 }
 function rideUpdate(dt, inF, inS, sprint, play) {
@@ -337,9 +345,14 @@ function rideUpdate(dt, inF, inS, sprint, play) {
   if (target > 10) H.stamina -= dt * 11; else H.stamina = Math.min(sMax, H.stamina + dt * 7);
   if (H.stamina <= 0) { H.stamina = 0; target = Math.min(target, 8.5); }
   H.speed = damp(H.speed, target, target > H.speed ? (P.spurT > 0 ? 2.6 : 1.6) : P.rearT > 0 ? 5 : 2.6, dt);
-  const turnRate = 2.4 - Math.min(H.speed, 14) * 0.09;
-  if (P.aim > 0.5) H.yaw += -inS * turnRate * dt;
-  else if (Math.abs(H.speed) > 0.4 || Math.abs(inS) > 0.1) { const tgt = (inF > 0.3 ? G.camYaw : H.yaw) - inS * 0.9; H.yaw = dampAngle(H.yaw, tgt, turnRate * 0.9, dt); }
+  // steering: left/right (keys, stick, touch) turns the horse continuously; a tight turn at a walk, a wide arc at a gallop.
+  // the mouse also steers, but only while the player is actually moving it, so a parked camera never drags the horse
+  const turnRate = 2.7 - Math.min(H.speed, 16) * 0.085;
+  H.turn = damp(H.turn || 0, -inS * turnRate, 9, dt);
+  H.yaw += H.turn * dt;
+  if (P.aim < 0.5 && inF > 0.3 && Math.abs(inS) < 0.1 && idleLook() < 0.35) H.yaw = dampAngle(H.yaw, G.camYaw, 2.6, dt);
+  // the camera settles in behind the horse once the player lets go of it
+  if (P.aim < 0.5 && H.speed > 1.2 && idleLook() > 0.9) G.camYaw = dampAngle(G.camYaw, H.yaw, Math.min(3.2, 0.6 + H.speed * 0.18), dt);
   const nx = H.pos.x + Math.sin(H.yaw) * H.speed * dt, nz = H.pos.z + Math.cos(H.yaw) * H.speed * dt;
   const ng = heightAt(nx, nz), deep = ng < WATER_Y - 2.2;
   if (!(slopeAt(nx, nz) > 1.05 && ng > H.pos.y + 0.15) && !deep) { H.pos.x = nx; H.pos.z = nz; } else H.speed *= 0.5;

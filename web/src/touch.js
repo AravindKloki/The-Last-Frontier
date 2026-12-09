@@ -6,6 +6,8 @@ import { stick, VIN, P } from './player.js';
 import { tr } from './i18n.js';
 import { enterFullscreen, toggleFullscreen, fsSupported } from './fullscreen.js';
 
+// a button has room for a word or two: 'Talk to Sheriff Ross' -> TALK, 'Search the trapper's cache' -> SEARCH
+const shortLabel = (l) => { const t = tr(l); if (t.length <= 14) return t; const en = l.split(/\s+/)[0]; const w = tr(en); return (w !== en ? w : en).replace(/[^\p{L}\p{N}-]/gu, '') || tr('Use'); };
 const isTouch = () => matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 const key = (code, down) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
 // [id, label, code or action, css class]
@@ -64,7 +66,7 @@ export function initTouch() {
     root.classList.toggle('on', play);
     if (!play) { stick.x = stick.y = 0; if (aimOn) { aimOn = false; VIN.aim(false); root.querySelector('[data-id="aim"]').classList.remove('lit'); } return; }
     const m = P.mounted;
-    show('use', !!P.interact); root.querySelector('[data-id="use"]').textContent = P.interact ? (tr(P.interact.label).length > 18 ? tr('Use') : tr(P.interact.label)) : 'USE';
+    show('use', !!P.interact); root.querySelector('[data-id="use"]').textContent = P.interact ? shortLabel(P.interact.label) : 'USE';
     root.querySelector('[data-id="jump"]').textContent = m ? 'SPUR' : 'JUMP';
     root.querySelector('[data-id="run"]').textContent = m ? 'GALLOP' : 'RUN';
     root.querySelector('[data-id="horse"]').textContent = m ? 'DISMOUNT' : 'MOUNT';
