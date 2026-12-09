@@ -67,6 +67,10 @@ export function sfx(name, pos) {
     case 'trainwhistle': tone(t, 1.4, 520, 510, 0.14, 'sawtooth'); tone(t, 1.4, 650, 640, 0.1, 'sawtooth'); tone(t + 1.6, 1, 520, 500, 0.12, 'sawtooth'); break;
     case 'crash': noiseHit(t, 2.2, 400, 1, 'lowpass', a.pan); noiseHit(t + 0.2, 1.6, 1600, 0.5, 'lowpass', a.pan); tone(t, 1.2, 90, 30, 0.6, 'sawtooth'); break;
     case 'siren': tone(t, 1.2, 420, 880, 0.12 * Math.max(v, 0.3), 'sawtooth'); tone(t + 1.2, 1.2, 880, 420, 0.12 * Math.max(v, 0.3), 'sawtooth'); break;
+    case 'ignite': for (let i = 0; i < 3; i++) { noiseHit(t + i * 0.28, 0.2, 700, 0.35 * v, 'lowpass', a.pan); tone(t + i * 0.28, 0.2, 90, 70, 0.15 * v, 'square'); } tone(t + 0.9, 1.4, 55, 95, 0.35 * v, 'sawtooth'); noiseHit(t + 0.9, 1.2, 500, 0.4 * v, 'lowpass', a.pan); break;
+    case 'motor': { const f = G.motorPitch || 60; tone(t, 0.16, f, f * 0.97, 0.12 * v, 'sawtooth'); tone(t, 0.16, f * 2.01, f * 1.96, 0.04 * v, 'square'); noiseHit(t, 0.12, f * 6, 0.08 * v, 'lowpass', a.pan); break; }
+    case 'holo': tone(t, 3, 180, 720, 0.08 * v, 'sine'); tone(t + 0.2, 2.8, 362, 1450, 0.04 * v, 'triangle'); noiseHit(t, 3, 5000, 0.05 * v, 'highpass', a.pan); break;
+    case 'egg': [784, 988, 1175, 1568].forEach((f, i) => tone(t + i * 0.09, 0.9, f, f, 0.09, 'triangle')); break;
     case 'bell': tone(t, 2.4, 660, 655, 0.15 * v, 'sine'); tone(t, 2, 1320, 1310, 0.05 * v, 'sine'); break;
   }
 }

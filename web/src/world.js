@@ -40,6 +40,9 @@ export const LOC = {
   vault: { name: 'Snowbound Vault', x: -286, z: 462, r: 16, kind: 'ruin' },
   fort: { name: 'Fort Blackwell', x: 380, z: 418, r: 26, kind: 'fort' },
   dustfall: { name: 'Dustfall Facility', x: 472, z: 452, r: 34, kind: 'ruin' },
+  // hidden places for the easter eggs (flattened, never announced)
+  garage: { name: 'Old Highway Garage', x: -402, z: 30, r: 14, hidden: true },
+  terem: { name: 'The Snow Palace', x: -36, z: 392, r: 24, hidden: true },
 };
 export const RAIL_Z = 206, RAIL_X0 = 120, RAIL_X1 = 452;
 export const GULLY = [[350, 110], [360, 206], [367, 300]];
@@ -317,6 +320,7 @@ export function buildWorld(scene, quality) {
     c.lerp(rock, smoothstep(0.45, 0.8, sl));
     c.lerp(snow, smoothstep(85, 110, h + n * 10));
     if (z > 370 && x < 110) c.lerp(snow, smoothstep(370, 425, z + n * 18) * (1 - smoothstep(40, 110, x)) * 0.9); // the frozen north
+    { const td = Math.hypot(x + 36, z - 392); if (td < 95) c.lerp(snow, 0.9 * (1 - smoothstep(55, 95, td + n * 12))); }
     if (Math.hypot(x + 300, z + 458) < 70) c.lerp(dirt, 0.35 * (1 - smoothstep(40, 70, Math.hypot(x + 300, z + 458)))); // Saint Creek streets
     const rd = roadDist(x, z); c.lerp(dirt, 1 - smoothstep(2.5, 6, rd));
     if (h < 1.5) c.lerp(mud, smoothstep(1.5, -1, h));
@@ -350,7 +354,7 @@ export function buildWorld(scene, quality) {
     const m = new THREE.InstancedMesh(geo, mat(color, kind), list.length); m.castShadow = true; m.receiveShadow = true;
     const cc = new THREE.Color();
     const frost = new THREE.Color(0xe8eef2);
-    list.forEach((t, i) => { fn(t); m.setMatrixAt(i, _m.compose(_p, _q.identity(), _s)); cc.set(color).offsetHSL((t.t - 0.5) * 0.04, 0, (t.t - 0.5) * 0.12); if (kind === 'leaf' && t.z > 385 && t.x < 100) cc.lerp(frost, 0.5); m.setColorAt(i, cc); });
+    list.forEach((t, i) => { fn(t); m.setMatrixAt(i, _m.compose(_p, _q.identity(), _s)); cc.set(color).offsetHSL((t.t - 0.5) * 0.04, 0, (t.t - 0.5) * 0.12); if (kind === 'leaf' && ((t.z > 385 && t.x < 100) || Math.hypot(t.x + 36, t.z - 392) < 90)) cc.lerp(frost, 0.5); m.setColorAt(i, cc); });
     scene.add(m);
   };
   mk(new THREE.CylinderGeometry(0.16, 0.28, 1, 6), 0x4a3524, pines, (t) => { _p.set(t.x, t.h + t.s * 1.2, t.z); _s.set(t.s, t.s * 2.4, t.s); }, 'bark');

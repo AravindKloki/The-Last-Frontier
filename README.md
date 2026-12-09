@@ -45,3 +45,14 @@ web/         playable 3D prototype (Three.js)
   src/quests.js    quest/dialogue engine
   src/ui.js        HUD and menus
 ```
+
+## Easter eggs and model credits
+
+Four relics of the world before the Great Silence are hidden around the valley. The prototype does not mark them:
+
+- **The Last Supercar.** A tarp in a ruined highway garage, west of Mercer Ranch. Pull it off and turn the key.
+- **Echo of 2071.** Visit the Silent Relay Tower after dark.
+- **Tomorrow's City.** A model on a table in the Saint Creek records office.
+- **The Snow Palace.** Somewhere in the snow north of Lone Pine.
+
+Their 3D models come from Sketchfab. Authors and licences are listed in [web/assets/models/CREDITS.md](web/assets/models/CREDITS.md).

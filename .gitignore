@@ -14,3 +14,7 @@ Saved/
 *.xcworkspace
 # Web prototype
 node_modules/
+
+# third-party models whose licences do not allow redistribution here (see web/assets/models/CREDITS.md)
+web/assets/models/supercar.glb
+web/assets/models/oldstreet.glb
