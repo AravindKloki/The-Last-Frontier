@@ -137,7 +137,7 @@ export function buildChapter2(scene, R) {
   box(9, 2.6, 4, 0x6f675a, 0, 7.6, 0, tp, 'rock'); box(4.6, 6.4, 0.2, 0x050505, 0, 3.2, 1.2, tp, new THREE.MeshBasicMaterial({ color: 0x050505 }));
   const hill = new THREE.Mesh(new THREE.DodecahedronGeometry(9, 1), mat(0x6f675a, 'rock')); hill.position.set(RAIL_X1 + 6, railY(RAIL_X1) + 3, RAIL_Z); hill.scale.set(1, 1.1, 1.6); scene.add(hill);
   colliders.push({ x0: RAIL_X1 - 3, x1: RAIL_X1 + 14, z0: RAIL_Z - 10, z1: RAIL_Z + 10, y0: railY(RAIL_X1) - 3, y1: railY(RAIL_X1) + 12 });
-  c2.train = makeTrain(); c2.train.visible = false; scene.add(c2.train);
+  c2.train = makeTrain(); c2.train.visible = false; c2.train.userData.dyn = true; scene.add(c2.train);
   c2.wreck = new THREE.Group(); c2.wreck.visible = false; scene.add(c2.wreck);
   { const w = makeTrain(); w.position.set(360, heightAt(360, RAIL_Z) + 0.6, RAIL_Z + 3); w.rotation.set(0.15, 0.5, 1.2); w.userData.cars[1].rotation.set(0.4, -0.6, -0.3); w.userData.smoke.forEach((s) => s.m.removeFromParent()); c2.wreck.add(w); PROPS.wreck = v3(352, RAIL_Z + 6); }
 
@@ -148,7 +148,7 @@ export function buildChapter2(scene, R) {
   campfire(scene, hl.x - 2, hl.z - 4);
   const cage = grp(scene, hl.x - 12, hl.z + 6); box(2.6, 0.2, 2.6, 0x3a3a3a, 0, 0.1, 0, cage, 'metal'); box(2.6, 0.12, 2.6, 0x3a3a3a, 0, 2.3, 0, cage, 'metal');
   for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; box(0.06, 2.2, 0.06, 0x2a2a2a, Math.cos(a) * 1.25, 1.2, Math.sin(a) * 1.25, cage, 'metal'); }
-  c2.cageDoor = box(1, 2.1, 0.06, 0x2a2a2a, 0, 1.15, 1.3, cage, 'metal'); PROPS.cage = v3(hl.x - 12, hl.z + 8);
+  c2.cageDoor = box(1, 2.1, 0.06, 0x2a2a2a, 0, 1.15, 1.3, cage, 'metal'); c2.cageDoor.userData.dyn = true; PROPS.cage = v3(hl.x - 12, hl.z + 8);
   addObst(hl.x - 12, hl.z + 6, 1.3, 2.4);
   for (const [dx, dz] of [[6, -8], [10, -6]]) { const r = grp(scene, hl.x + dx, hl.z + dz, 0.4); for (const s of [-1, 1]) box(0.12, 2, 0.12, 0x4a3a2c, s * 1.2, 1, 0, r, 'bark'); box(2.6, 0.1, 0.1, 0x4a3a2c, 0, 2, 0, r, 'bark'); box(1.2, 1.2, 0.05, 0x8a7050, 0, 1.3, 0, r, 'skin'); }
   for (const [dx, dz] of [[-6, 14], [14, -2], [-14, -10]]) prop(scene, 'lamp', hl.x + dx, hl.z + dz);
@@ -156,7 +156,7 @@ export function buildChapter2(scene, R) {
   // ---- Cutter's Mill: neutral ground for dangerous trades ----
   const ml = LOC.mill;
   const millB = building(scene, { x: ml.x - 6, z: ml.z, yaw: Math.PI / 2, w: 14, d: 10, h: 6, wall: 0x6a5a48, roof: 0x3a3430, open: true });
-  const blade = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 0.05, 24), mat(0x9a9ea2, 'metal')); blade.rotation.z = Math.PI / 2; const bp = toWorld(millB, 0, 1.6, 0); blade.position.copy(bp); scene.add(blade); c2.millBlade = blade;
+  const blade = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 0.05, 24), mat(0x9a9ea2, 'metal')); blade.rotation.z = Math.PI / 2; const bp = toWorld(millB, 0, 1.6, 0); blade.position.copy(bp); scene.add(blade); c2.millBlade = blade; blade.userData.dyn = true;
   for (let i = 0; i < 9; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.38, 6, 9), mat(0x6a4a32, 'bark')); l.rotation.x = Math.PI / 2; l.position.set(ml.x + 10 + (i % 3) * 0.75, heightAt(ml.x + 10, ml.z - 8) + 0.38 + Math.floor(i / 3) * 0.66, ml.z - 8); l.castShadow = true; scene.add(l); }
   addObst(ml.x + 11, ml.z - 8, 2.2, 2); addObst(ml.x + 11, ml.z - 6, 2.2, 2); addObst(ml.x + 11, ml.z - 10, 2.2, 2);
   PROPS.vanceSpot = v3(ml.x + 4, ml.z + 2); PROPS.wagonStart = v3(ml.x + 6, ml.z + 12);
@@ -196,7 +196,7 @@ export function buildChapter2(scene, R) {
   const dp = LOC.depot;
   const shed = building(scene, { x: dp.x + 6, z: dp.z - 6, yaw: -Math.PI * 0.8, w: 10, d: 8, h: 4.5, wall: 0x6a5a48, roof: 0x3a3430, open: true });
   PROPS.depotCrate = toWorld(shed, 0, 0, -1);
-  c2.depotCrate = sigilCrate(scene, PROPS.depotCrate.x, PROPS.depotCrate.z, 0.6, 1.3);
+  c2.depotCrate = sigilCrate(scene, PROPS.depotCrate.x, PROPS.depotCrate.z, 0.6, 1.3); c2.depotCrate.userData.dyn = true;
   for (let i = 0; i < 7; i++) sigilCrate(scene, dp.x - 8 + (i % 4) * 1.6, dp.z + 4 + Math.floor(i / 4) * 1.4, 0.2 * i, 1);
   campfire(scene, dp.x - 4, dp.z - 2); tent(scene, dp.x - 10, dp.z - 8, 1, 0x8a7a5a);
   const crane2 = grp(scene, dp.x + 12, dp.z + 6); box(0.4, 7, 0.4, 0x4a3a2c, 0, 3.5, 0, crane2, 'bark'); const arm = box(5, 0.3, 0.3, 0x4a3a2c, 2, 7, 0, crane2, 'bark'); arm.rotation.z = 0.2;

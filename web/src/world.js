@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { clamp, lerp, smoothstep, fbm, rng, G } from './util.js';
 import { triplanar, waterNormals } from './tex.js';
 import { buildChapter2 } from './world2.js';
+import { buildLate } from './world3.js';
 
 export const SIZE = 1200, HALF = 600, N = 300, CELL = SIZE / N, WATER_Y = -1.2, BOUND = 530;
 
@@ -30,6 +31,15 @@ export const LOC = {
   outpostRidge: { name: 'Outpost Ridge', x: 392, z: -48, r: 10, hidden: true, noFlat: true },
   canyon: { name: 'Diablo Canyon', x: 382, z: -262, r: 14, kind: 'canyon', noFlat: true },
   depot: { name: 'Canyon Depot', x: 466, z: -370, r: 18, kind: 'camp', noFlat: true },
+  // Chapters 3–8
+  saint: { name: 'Saint Creek', x: -300, z: -458, r: 50, kind: 'town' },
+  checkpoint: { name: 'Saint Creek Checkpoint', x: -232, z: -452, r: 8, hidden: true, noFlat: true },
+  frozen: { name: 'Hollow Pines', x: -180, z: 458, r: 32, kind: 'town' },
+  ironpass: { name: 'Iron Peak Pass', x: -146, z: 398, r: 12, kind: 'ruin', noFlat: true },
+  transmitter: { name: 'Northern Transmitter', x: 4, z: 462, r: 20, kind: 'ruin' },
+  vault: { name: 'Snowbound Vault', x: -286, z: 462, r: 16, kind: 'ruin' },
+  fort: { name: 'Fort Blackwell', x: 380, z: 418, r: 26, kind: 'fort' },
+  dustfall: { name: 'Dustfall Facility', x: 472, z: 452, r: 34, kind: 'ruin' },
 };
 export const RAIL_Z = 206, RAIL_X0 = 120, RAIL_X1 = 452;
 export const GULLY = [[350, 110], [360, 206], [367, 300]];
@@ -55,6 +65,12 @@ export const ROADS = [
   [[378, 18], [420, -50], [446, -92]],
   [[440, -150], [404, -220], [384, -258]],
   [[RAIL_X0, RAIL_Z], [RAIL_X1, RAIL_Z]],
+  [[-48, -404], [-130, -428], [-232, -452], [-258, -458], [-342, -458]],
+  [[-300, -420], [-300, -496]],
+  [[-112, 316], [-130, 366], [-146, 398], [-170, 436]],
+  [[-146, 398], [-70, 432], [-10, 456]],
+  [[-196, 452], [-270, 462]],
+  [[276, 398], [330, 410], [380, 418], [440, 440], [452, 448]],
 ];
 export const RIVER = [[-640, -392], [-250, -300], [40, -262], [300, -420], [640, -486]];
 
@@ -250,7 +266,7 @@ export function campfire(scene, x, z, light = true) {
   for (let i = 0; i < 4; i++) { const l = box(0.16, 0.16, 1.1, 0x3a2716, 0, 0.12, 0, g); l.rotation.y = (i * Math.PI) / 4; }
   const f = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.1, 7), new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.9 }));
   const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.8, 6), new THREE.MeshBasicMaterial({ color: 0xffd060, transparent: true, opacity: 0.9 })); f2.position.y = 0.5; g.add(f2);
-  f.position.y = 0.6; g.add(f);
+  f.position.y = 0.6; g.add(f); f.userData.dyn = true;
   let pl = null; if (light) { pl = new THREE.PointLight(0xff8840, 6, 22, 1.6); pl.position.y = 1.4; g.add(pl); }
   fires.push({ f, pl, x, z, g }); addObst(x, z, 0.8, 1);
   return g;
@@ -300,6 +316,8 @@ export function buildWorld(scene, quality) {
     if (canyonDist(x, z) < 46) c.lerp(red, 0.75);
     c.lerp(rock, smoothstep(0.45, 0.8, sl));
     c.lerp(snow, smoothstep(85, 110, h + n * 10));
+    if (z > 370 && x < 110) c.lerp(snow, smoothstep(370, 425, z + n * 18) * (1 - smoothstep(40, 110, x)) * 0.9); // the frozen north
+    if (Math.hypot(x + 300, z + 458) < 70) c.lerp(dirt, 0.35 * (1 - smoothstep(40, 70, Math.hypot(x + 300, z + 458)))); // Saint Creek streets
     const rd = roadDist(x, z); c.lerp(dirt, 1 - smoothstep(2.5, 6, rd));
     if (h < 1.5) c.lerp(mud, smoothstep(1.5, -1, h));
     col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;
@@ -331,7 +349,8 @@ export function buildWorld(scene, quality) {
   const mk = (geo, color, list, fn, kind) => {
     const m = new THREE.InstancedMesh(geo, mat(color, kind), list.length); m.castShadow = true; m.receiveShadow = true;
     const cc = new THREE.Color();
-    list.forEach((t, i) => { fn(t); m.setMatrixAt(i, _m.compose(_p, _q.identity(), _s)); m.setColorAt(i, cc.set(color).offsetHSL((t.t - 0.5) * 0.04, 0, (t.t - 0.5) * 0.12)); });
+    const frost = new THREE.Color(0xe8eef2);
+    list.forEach((t, i) => { fn(t); m.setMatrixAt(i, _m.compose(_p, _q.identity(), _s)); cc.set(color).offsetHSL((t.t - 0.5) * 0.04, 0, (t.t - 0.5) * 0.12); if (kind === 'leaf' && t.z > 385 && t.x < 100) cc.lerp(frost, 0.5); m.setColorAt(i, cc); });
     scene.add(m);
   };
   mk(new THREE.CylinderGeometry(0.16, 0.28, 1, 6), 0x4a3524, pines, (t) => { _p.set(t.x, t.h + t.s * 1.2, t.z); _s.set(t.s, t.s * 2.4, t.s); }, 'bark');
@@ -481,6 +500,7 @@ export function buildWorld(scene, quality) {
   PROPS.shard_billboard = toWorld(bbg, -2, 0, 2.2); prop(scene, 'crate', PROPS.shard_billboard.x, PROPS.shard_billboard.z);
 
   buildChapter2(scene, R);
+  buildLate(scene, R);
 
   // instanced fences & rail ties
   const flush = (list, c, geo = BOX) => { if (!list.length) return; const m = new THREE.InstancedMesh(geo, mat(c, 'plank'), list.length); list.forEach((mm, i) => m.setMatrixAt(i, mm)); m.castShadow = true; scene.add(m); };

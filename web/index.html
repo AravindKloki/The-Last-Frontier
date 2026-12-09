@@ -6,7 +6,7 @@
 <meta name="claude:search" content="The Last Frontier is a playable 3D open-world western action game in the browser. You ride a horse through Blackwood Valley, talk to townsfolk, make story choices, sneak, hunt and fight in third person to find your missing brother. It looks like a low-poly frontier valley with a day-night cycle, weather and a cinematic HUD, in the spirit of open-world western adventure games.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=Rye&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Rye&display=swap" rel="stylesheet">
 <style>
 /* VOICE: cinematic, terse, weathered — a frontier story told through a dusty lens.
    IDEA: the HUD is a field kit — compass strip, tally bars and a reconnaissance implant's cold overlay.
@@ -15,7 +15,7 @@
    LAYOUT: compass top centre, objective top left, vitals bottom left, weapon bottom right, dialogue in letterbox. */
 :root{color-scheme:dark;--bone:#efe6d2;--dim:#b6ab95;--glass:rgba(14,12,10,.62);--line:rgba(239,230,210,.18);--red:#c8372d;--teal:#4fd6c8;--gold:#e8c46a;--sage:#9fb37a}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;overflow:hidden;background:#0c0b0a;color:var(--bone);font:16px/1.45 "Barlow Condensed",system-ui,sans-serif;user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0c0b0a;color:var(--bone);font:16px/1.45 "Barlow Condensed","Noto Sans Tamil",system-ui,sans-serif;user-select:none}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
 button{font:inherit;color:inherit;cursor:pointer}
 kbd{display:inline-grid;place-items:center;min-width:1.6em;height:1.6em;padding:0 .35em;margin-right:.4em;border:1px solid var(--bone);border-radius:4px;font:600 13px/1 "Barlow Condensed",sans-serif}
@@ -124,6 +124,7 @@ nav button:hover,nav button:focus-visible{border-color:var(--bone);outline:none}
 @media (max-width:600px){#obj{max-width:55vw}#obj .qs{font-size:16px}#dline{font-size:19px}#vitals{width:42vw}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #wind{position:absolute;top:84px;left:50%;transform:translateX(-50%);display:none;font:600 15px 'Barlow Condensed',sans-serif;color:#e8dcc0;background:rgba(20,16,12,.55);padding:3px 12px;border-radius:3px;letter-spacing:.04em}#wind span{display:inline-block;color:#9fe0ff;margin-right:6px}
+html[lang=ta] #dline,html[lang=ta] #sub,html[lang=ta] #dch button{font-family:'Noto Sans Tamil','Barlow Condensed',sans-serif;line-height:1.6}html[lang=ta] #dline{font-size:19px}
 </style>
 </head>
 <body>

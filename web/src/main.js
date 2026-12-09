@@ -13,7 +13,8 @@ import { initUI, updateHUD, showMenu, hideMenu, openPanel, closePanel, closeDoc,
 
 const SAVE = 'tlf_save_v1', SET = 'tlf_settings_v1';
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
-Object.assign(G.settings, { difficulty: 'normal' }, store.get(SET) || {});
+Object.assign(G.settings, { difficulty: 'normal', lang: 'ta' }, store.get(SET) || {});
+document.documentElement.lang = G.settings.lang;
 G.after = []; G.entState = {}; G.props = []; G.env = env;
 G.hasSave = () => !!store.get(SAVE);
 
@@ -124,7 +125,7 @@ on('menu', (m) => {
   if (m === 'map') { hideMenu(); G.mode = 'play'; openPanel('map'); }
   if (m === 'quit') { save(); G.mode = 'title'; showMenu('title'); }
 });
-on('settings', () => { store.set(SET, G.settings); });
+on('settings', () => { store.set(SET, G.settings); document.documentElement.lang = G.settings.lang; });
 on('save', () => save());
 addEventListener('keydown', (e) => {
   if (G.mode === 'dialogue') { e.uiConsumed = true; dialogueKey(e.code); return; }
