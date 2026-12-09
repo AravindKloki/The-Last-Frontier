@@ -83,7 +83,7 @@ function carEgg() {
   PROPS.eggTarp = new THREE.Vector3(gx - 0.5, gy, gz + 1.8);
   G.props.push({ pos: PROPS.eggTarp, label: 'Pull back the dusty tarp', r: 3, can: () => E.tarpT < 0, use: () => { E.tarpT = 0; sfx('swing'); } });
   const keyPos = new THREE.Vector3();
-  G.props.push({ pos: keyPos, label: 'Turn the old key', r: 3, can: () => { if (!E.car || E.tarpT < 1.6 || E.run || E.ign) return false; keyPos.copy(E.car.position); keyPos.x += Math.sin(E.yaw + 1.57) * 1.6; keyPos.z += Math.cos(E.yaw + 1.57) * 1.6; return true; }, use: () => ignite() });
+  G.props.push({ pos: keyPos, label: 'Turn the old key', r: 3, can: () => { if (!E.car || E.tarpT < 1.1 || E.run || E.ign) return false; keyPos.copy(E.car.position); keyPos.x += Math.sin(E.yaw + 1.57) * 1.6; keyPos.z += Math.cos(E.yaw + 1.57) * 1.6; return true; }, use: () => ignite() });
   function ignite() {
     E.ign = 2.2; sfx('ignite', E.car.position); G.ui.subtitle('Elias: A wagon with no horse... So the old stories were true.', 4.5);
     found('egg_car');
@@ -117,9 +117,9 @@ function carEgg() {
   const fwd = new THREE.Vector3();
   E.update = (dt, d) => {
     if (E.tarpT >= 0 && E.tarpT < 9) { // the tarp is dragged back off the bonnet and slumps to the floor
-      E.tarpT += dt; const k = clamp(E.tarpT / 1.6, 0, 1);
+      E.tarpT += dt; const k = clamp(E.tarpT / 1.1, 0, 1);
       tarp.position.x = gx - 3 - k * 3.4; tarp.rotation.z = k * 0.5; tarp.scale.set(1 - k * 0.5, 1 - k * 0.8, 1);
-      if (E.tarpT > 1.6) { tarp.visible = false; E.tarpT = 9; if (!F().egg_car) G.ui.hint('Something sleek and silver sleeps under the dust.'); }
+      if (E.tarpT > 1.1) { tarp.visible = false; E.tarpT = 9; if (!F().egg_car) G.ui.hint('Something sleek and silver sleeps under the dust.'); }
     }
     const car = E.car; if (!car) return;
     const setLights = (v) => { for (const l of E.lights) { if (l.userData?.beam) l.material.opacity = v * (0.07 + env.night * 0.1); else l.emissiveIntensity = v * 2.5; } };
