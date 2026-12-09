@@ -205,7 +205,7 @@ Object.assign(QUESTS, {
   ], [['start', 'q_c5_fortress']]),
   q_c5_fortress: Q('The Forgotten Fortress', 5, 'The Elder says the old fortress in the west keeps the oath every mountain village swore after the Collapse.', [
     { text: 'Ride to the Forgotten Fortress', obj: { reach: 'fortress', r: 130 }, target: 'loc:fortress' },
-    { text: 'Knock at the gate and read the Iron Compact', obj: { flag: 'compact_read' }, target: 'prop:fortressGate' },
+    { text: 'Knock at the gate and read the Iron Compact', obj: { flag: 'compact_read' }, target: 'fn:compact' },
   ], [['start', 'q_c5_transmit']]),
   q_c5_transmit: Q('The Last Transmission', 5, 'The Northern Transmitter still hums. Throw its relays the way the Elder told you, and listen.', [
     { text: 'Find the Northern Transmitter', obj: { reach: 'transmitter' }, target: 'loc:transmitter' },
@@ -551,6 +551,7 @@ export function initStory() {
     relay: () => PROPS['relay' + RELAY_ORDER[relayState.length] ] || PROPS.relay0,
     drowned: () => (Math.hypot(G.player.pos.x - PROPS.drownedAttic.x, G.player.pos.z - PROPS.drownedAttic.z) < 30 ? PROPS.drownedAttic : PROPS.reservoirDock),
     cpway: () => (F().cp_refused ? PROPS.culvert : get('cpguard')?.pos || PROPS.cpGuard),
+    compact: () => (Math.hypot(G.player.pos.x - PROPS.fortressCompact.x, G.player.pos.z - PROPS.fortressCompact.z) < 60 ? PROPS.fortressCompact : PROPS.fortressGate),
     barr: () => nearestOf([0, 1, 2].filter((i) => !F()['barr_' + i]).map((i) => PROPS['barricade' + i])),
   });
   G.storySummary = storySummary;
