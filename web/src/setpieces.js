@@ -69,6 +69,7 @@ export function initSetpieces(sc, env) {
     const P = G.player; P.hp = Math.min(P.maxHp || 100, P.hp + 40); P.cold = 0; G.ui.toast('Warmed through by the stove'); G.ui.subtitle("Elias: Somebody left kindling and a tin of coffee. Trapper's courtesy.", 4.5);
   } });
 
+  G.setpieces = sites; // handy for debugging in the console
   // ---- training kit, instanced everywhere ----
   load('training').then((g) => buildKit(g.scene), () => {});
 }

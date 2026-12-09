@@ -136,6 +136,7 @@ export function initLandmarks(sc, em) {
     { name: 'Canned beans ×3', price: 4, a: [['item', 'beans', 3]] },
   ] };
   drowned(); fortress(); eagle(); ward();
+  G.landmarks = sites; // handy for debugging in the console
 }
 
 // ---------------- The Drowned House ----------------
