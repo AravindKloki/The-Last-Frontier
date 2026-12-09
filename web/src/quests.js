@@ -152,7 +152,7 @@ function gotoNode(id) {
 }
 function showLine() {
   const d = G.dlg, l = d.lines[d.i];
-  if (l) { G.ui.dialogueLine(tr(NAMES[l[0]] || l[0]), fill(l[1]), l[0] === 'elias'); sfx('ui'); return; }
+  if (l) { G.ui.dialogueLine(tr(NAMES[l[0]] || l[0]), fill(l[1]), l[0] === 'elias', l[1].replace(/\{bounty\}/g, G.bounty), NAMES[l[0]] || l[0]); sfx('ui'); return; }
   const n = d.node;
   if (n.choices) {
     d.choices = n.choices.filter((c) => cond(c.if));

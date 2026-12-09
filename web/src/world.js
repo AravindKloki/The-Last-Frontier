@@ -44,6 +44,12 @@ export const LOC = {
   temple: { name: 'Sunrise Monastery', x: 458, z: 118, r: 40, kind: 'ruin', noFlat: true },
   trapper: { name: "Trapper's Cabin", x: -206, z: 392, r: 14, kind: 'ruin' },
   drill: { name: 'Ashford Drill Yard', x: -130, z: -365, r: 24, kind: 'ruin' },
+  // landmarks built from photo-scanned models (landmarks.js)
+  reservoir: { name: 'Mercy Reservoir', x: 15, z: -262, r: 46, kind: 'ruin', noFlat: true },
+  fortress: { name: 'The Forgotten Fortress', x: -400, z: 446, r: 64, kind: 'fort' },
+  eagle: { name: "Eagle's Rest", x: -480, z: -96, r: 15, kind: 'camp' }, // the Gathering's camp on a ledge facing the crag village
+  eagleLift: { name: 'Eagle Lift', x: -398, z: -96, r: 6, hidden: true, noFlat: true },
+  ward: { name: 'The Stacks', x: -310, z: -612, r: 64, hidden: true }, // tenements on the mountainside above Saint Creek, seen from the city
   // hidden places for the easter eggs (flattened, never announced)
   garage: { name: 'Old Highway Garage', x: -402, z: 30, r: 14, hidden: true },
   terem: { name: 'The Snow Palace', x: -36, z: 392, r: 24, hidden: true },
@@ -73,7 +79,7 @@ export const ROADS = [
   [[440, -150], [404, -220], [384, -258]],
   [[RAIL_X0, RAIL_Z], [RAIL_X1, RAIL_Z]],
   [[-48, -404], [-130, -428], [-232, -452], [-258, -458], [-342, -458]],
-  [[-300, -420], [-300, -496]],
+  [[-300, -420], [-300, -496], [-304, -506]],
   [[-112, 316], [-130, 366], [-146, 398], [-170, 436]],
   [[-146, 398], [-70, 432], [-10, 456]],
   [[-196, 452], [-270, 462]],
@@ -113,6 +119,10 @@ function rawHeight(x, z) {
   let h = baseH(x, z);
   const rw = 1 - smoothstep(9, 34, riverDist(x, z));
   if (rw > 0) h = lerp(h, -5.5, rw);
+  // Mercy Reservoir: Blackwell dammed the river here and drowned the valley floor
+  const ld = Math.hypot(x - 15, z + 262) + fbm(x * 0.03, z * 0.03, 2) * 6;
+  if (ld < 130) h = lerp(h, Math.min(h, 2.2 + ld * 0.04), 1 - smoothstep(60, 128, ld)); // a broad drowned valley, not a gorge
+  if (ld < 70) h = lerp(h, -6.5, 1 - smoothstep(38, 66, ld));
   let sw = 0, sh = 0;
   for (const L of FLATS) {
     const d = Math.hypot(x - L.x, z - L.z);
@@ -130,7 +140,14 @@ function rawHeight(x, z) {
 }
 
 const HM = new Float32Array((N + 1) * (N + 1));
+// walkable ground baked from imported models (landmarks.js): each returns a height or -Infinity
+export const overlays = [];
 export function heightAt(x, z) {
+  const t = terrainAt(x, z);
+  for (let i = 0; i < overlays.length; i++) { const o = overlays[i]; if (x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1) { const g = o.at(x, z); if (g > t) return g; } }
+  return t;
+}
+export function terrainAt(x, z) {
   const gx = clamp((x + HALF) / CELL, 0, N - 1e-4), gz = clamp((z + HALF) / CELL, 0, N - 1e-4);
   const i = Math.floor(gx), j = Math.floor(gz), fx = gx - i, fz = gz - j;
   const h00 = HM[j * (N + 1) + i], h10 = HM[j * (N + 1) + i + 1], h01 = HM[(j + 1) * (N + 1) + i], h11 = HM[(j + 1) * (N + 1) + i + 1];
@@ -271,6 +288,7 @@ export function fence(pts, gaps = []) {
 }
 export const fires = [];
 let waterTex = null;
+export let waterMesh = null;
 export function campfire(scene, x, z, light = true) {
   const y = heightAt(x, z), g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
   for (let i = 0; i < 4; i++) { const l = box(0.16, 0.16, 1.1, 0x3a2716, 0, 0.12, 0, g); l.rotation.y = (i * Math.PI) / 4; }
@@ -344,7 +362,7 @@ export function buildWorld(scene, quality) {
   const terrain = new THREE.Mesh(tg, triplanar(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground', { macro: true })); terrain.receiveShadow = true; scene.add(terrain);
   const wn = waterNormals(); wn.repeat.set(180, 180); waterTex = wn;
   const water = new THREE.Mesh(new THREE.PlaneGeometry(SIZE * 2, SIZE * 2), new THREE.MeshPhongMaterial({ color: 0x2f6170, transparent: true, opacity: 0.84, shininess: 120, specular: 0x9ab8c8, normalMap: wn, normalScale: new THREE.Vector2(0.45, 0.45) }));
-  water.rotation.x = -Math.PI / 2; water.position.y = WATER_Y; scene.add(water);
+  water.rotation.x = -Math.PI / 2; water.position.y = WATER_Y; scene.add(water); waterMesh = water;
 
   const R = rng(1234), near = (x, z, pad) => Object.values(LOC).some((l) => l.r > 0 && Math.hypot(x - l.x, z - l.z) < l.r + pad);
   // trees
