@@ -16,6 +16,7 @@ const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const SEG = { idle: [0.25, 23.6], walk: [35.75, 36.983], trot: [30.0, 31.366], fall: [39.0, 41.7], rear: [42.0, 45.4] };
 const LOOPS = ['idle', 'walk', 'trot'];
 const SEAT = 0.56; // rider origin above the hooves (the box horse used 0.92: it was taller)
+const SEAT_Z = -0.24; // the saddle sits behind the withers: shift the rider back onto it
 let T = null;
 export const HITCHED = [];
 
@@ -80,7 +81,7 @@ function upgrade(root) {
   const spine = m.getObjectByName(T.spine), s = saddle();
   s.position.set(0, 1.34, -0.2); s.scale.setScalar(0.9); s.updateMatrixWorld(true); spine.attach(s);
   root.add(m);
-  r.seat = SEAT;
+  r.seat = SEAT; r.seatZ = SEAT_Z;
   r.real = { m, mx, acts, w: { idle: 1, walk: 0, trot: 0 }, once: null, far: 0 };
 }
 

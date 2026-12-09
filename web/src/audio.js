@@ -1,5 +1,6 @@
 // Synthesized audio: gunfire, hooves, footsteps, wildlife, ambience and a generative frontier score.
 import { G, clamp } from './util.js';
+import { initMusic, updateMusic, sting } from './music.js';
 
 let ac = null, master, musicBus, sfxBus, noiseBuf, wind, rainG, windG;
 export function initAudio() {
@@ -10,6 +11,7 @@ export function initAudio() {
   const len = ac.sampleRate * 2; noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
   const d = noiseBuf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
   const loop = (freq, q) => { const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; const g = ac.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(sfxBus); s.start(); return g; };
+  initMusic(ac, musicBus, noiseBuf);
   windG = loop(400, 0.6); rainG = loop(2500, 0.3); wind = true;
   setVolume();
 }
@@ -35,6 +37,7 @@ function att(pos) {
   return { v: clamp(1 / (1 + d * 0.04), 0, 1), pan: d > 0.1 ? (dx * rx + dz * rz) / d : 0, d };
 }
 export function sfx(name, pos) {
+  if (name === 'quest' || name === 'fail') sting(name);
   if (!ac || ac.state !== 'running') return;
   const t = ac.currentTime, a = att(pos), v = a.v;
   switch (name) {
@@ -95,34 +98,10 @@ export function sfx(name, pos) {
   }
 }
 
-// ---- generative score: plucked strings (Karplus-Strong style) over a slow progression ----
-const CHORDS = { calm: [[57, 60, 64, 69], [55, 59, 62, 67], [53, 57, 60, 65], [52, 56, 59, 64]], tense: [[50, 53, 57, 62], [49, 52, 56, 61], [50, 53, 57, 60], [45, 49, 52, 57]] };
-let nextNote = 0, step = 0, chord = 0, combatPulse = 0;
-function pluck(t, midi, g) {
-  const f = 440 * Math.pow(2, (midi - 69) / 12), o = ac.createOscillator(), o2 = ac.createOscillator();
-  o.type = 'triangle'; o2.type = 'sawtooth'; o.frequency.value = f; o2.frequency.value = f * 1.002;
-  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(f * 6, t); lp.frequency.exponentialRampToValueAtTime(f * 1.2, t + 1.2);
-  const gg = ac.createGain(); gg.gain.setValueAtTime(0.0001, t); gg.gain.linearRampToValueAtTime(g, t + 0.005); gg.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
-  const g2 = ac.createGain(); g2.gain.value = 0.25; o2.connect(g2).connect(lp); o.connect(lp).connect(gg).connect(musicBus);
-  o.start(t); o2.start(t); o.stop(t + 2.5); o2.stop(t + 2.5);
-}
 export function updateAudio(dt, ctx) {
   if (!ac || ac.state !== 'running') return;
   const t = ac.currentTime;
   windG.gain.setTargetAtTime(0.05 + (ctx.speed || 0) * 0.006 + (ctx.altitude > 60 ? 0.06 : 0), t, 0.5);
   rainG.gain.setTargetAtTime(ctx.rain * 0.22, t, 0.8);
-  // music: silent stretches are intentional (GDD 15)
-  const mood = ctx.combat ? 'tense' : 'calm';
-  if (t > nextNote) {
-    const playing = ctx.combat || ctx.inTown || (Math.floor(t / 60) % 3 !== 2);
-    const ch = CHORDS[mood][chord], beat = ctx.combat ? 0.22 : 0.42;
-    if (playing) {
-      const pat = [0, 2, 1, 3, 2, 1, 3, 2], n = ch[pat[step % 8]] + (step % 8 === 0 ? -12 : 0);
-      pluck(t + 0.02, n, step % 8 === 0 ? 0.16 : 0.09);
-      if (ctx.combat && step % 2 === 0) { noiseHit(t, 0.25, 120, 0.35, 'lowpass', 0, musicBus); tone(t, 0.3, 90, 45, 0.3, 'sine', musicBus); }
-    }
-    step++; if (step % 8 === 0) chord = (chord + 1) % 4;
-    nextNote = t + beat;
-  }
-  combatPulse = ctx.combat;
+  updateMusic(ctx);
 }

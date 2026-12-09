@@ -337,7 +337,8 @@ function rideUpdate(dt, inF, inS, sprint, play) {
   H.pos.y = damp(H.pos.y, Math.max(heightAt(H.pos.x, H.pos.z), WATER_Y - 1.4), 20, dt);
   H.gait = H.speed < 0.3 ? 0 : H.speed < 3.5 ? 1 : H.speed < 7 ? 2 : H.speed < 11 ? 3 : 4;
   H.hoofPh += dt * [0, 2.2, 3.4, 3, 3.6][H.gait]; if (H.hoofPh > 1) { H.hoofPh = 0; sfx('hoof'); if (H.gait >= 3) G.fx.burst(H.pos.clone().setY(H.pos.y + 0.1), 'dust', 2, 1.2); }
-  P.pos.set(H.pos.x, H.pos.y + H.model.userData.rig.seat + H.model.userData.rig.body.position.y, H.pos.z);
+  const sz = H.model.userData.rig.seatZ || 0;
+  P.pos.set(H.pos.x + Math.sin(H.yaw) * sz, H.pos.y + H.model.userData.rig.seat + H.model.userData.rig.body.position.y, H.pos.z + Math.cos(H.yaw) * sz);
   P.yaw = H.yaw; P.speed = H.speed; P.vel.set(0, 0, 0); P.onGround = true; P.swim = false;
   if (H.gait >= 3) noise(P.pos, 12, 'step');
 }

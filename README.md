@@ -67,6 +67,11 @@ web/         playable 3D prototype (Three.js)
   src/horses.js    the rigged horse (idle/walk/trot blended by speed) and hitched horses
   src/gamepad.js   Xbox / standard controller: menus, dialogue, cutscenes, rumble
   src/voice.js     voice-over: recorded clips first, then the browser's speech engine
+  src/script.js    applies the localized script (script_data.js) over the game's lines
+  src/music.js     adaptive score: region themes, combat, cutscene cues, stings
+  src/lights.js    virtual lights shared through a small pool of real ones
+  src/cull.js      distance culling, scaled by lens zoom
+tools/import_script.py   docs/script_localized.md → web/src/script_data.js
 ```
 
 ## Story, cutscenes and everyday life
@@ -77,6 +82,13 @@ web/         playable 3D prototype (Three.js)
 - **Everyday life:** about forty residents across Blackwood, Willow Flats, Saint Creek and Hollow Pines each have a name, a home, a job and a timetable. Shopkeepers open and close, farmers work the fields, drinkers drift to the saloon at dusk, and children play until they are called in. Everyone sleeps indoors. Routines keep running while you are away. People far from the player are hidden and skip ahead, so the extra people cost little.
 - **Main characters:** Elias is a scanned, fully textured man in waistcoat and tie under his hat. The model is re-rigged onto the game's skeleton, so every walk, aim, ride and fall animation drives it. Every ridden horse is a rigged, textured horse. Its idle, walk and trot are cut from the model's own animation and blended by speed, and the saddle rides on its spine bone. Saddled horses wait at hitching rails in the towns.
 - **Scenery:** firs and broadleaf trees near the camera are real models (billboard firs further out). Sandstone spires fill the red badlands, and the road crosses the river gorge on a walkable plank bridge.
+
+## Script, music and performance
+
+- **The script** lives in `docs/script_localized.md`: English, Tamil and a voice-acting direction for every cutscene line, dialogue node, choice and bark. After editing it, run `python3 tools/import_script.py`. The game takes its text from the generated `script_data.js`, and the speech engine follows each line's direction for pace and pitch.
+- **Cutscenes** follow `docs/Cutscene_Storyboard_Bible.pdf`. Each shot has a lens (focal length sets the field of view), a colour grade, a dip from black, timed sound cues and slow motion where the bible asks for it, all inside 2.39:1 letterbox bars. A shot holds while its line is still being spoken.
+- **Music** is an original score built from synthesized instruments, with no samples. The valley has fingerpicked guitar and harmonica. The towns have a stride piano. The north has bells, strings and choir. Saint Creek has a pulse of bass and piano, and the machine ruins have a drone. Night thins every theme out, and combat brings drums and a harmonica motif. Cutscenes play the main theme (a whistled song over guitar), a rising "elevation" swell at the reunion and the alliance, an elegy, or dread at the core. Themes cross-fade at bar lines and duck under dialogue, and open-country music leaves stretches of silence. Previews are in `music_previews/`.
+- **Performance:** every lantern, muzzle flash and fire is a virtual light. The nearest few each frame borrow a real light from a fixed pool (3–8 by quality), so shaders never recompile. Objects beyond a distance set by their size and the lens are skipped. Large landmarks load a light far version first and stream the full model in when you approach. In Blackwood this took 4,115 draw calls to 663, and render time per frame from 98 ms to 14 ms.
 
 ## Landmarks, voices and subtitles
 
@@ -105,7 +117,7 @@ Out of the box, characters speak through the browser's speech engine, so how the
 2. Generate a clip for each line with any voice model (or record actors). Save it as `web/assets/voice/en/<id>.mp3`, and save Tamil clips as `web/assets/voice/ta/<id>.mp3`.
 3. List the clips in `web/assets/voice/manifest.json`, for example `{ "ext": "mp3", "en": ["1x2y3z", "..."], "ta": ["..."] }`.
 
-The opening cutscene already ships with Tamil clips made with ElevenLabs (eleven_v4; narrator voice "Jez – Clear Tamil Narrator", Elias voiced by "Sandy – Tamil"). The same workflow can voice the rest of the script, budget permitting: the free ElevenLabs tier covers about 10,000 characters a month, which is roughly one chapter's cutscenes.
+Every cutscene line ships with a Tamil clip made with ElevenLabs (eleven_v4). Each clip is directed with the script's voice-acting tags. The narrator is "Jez – Clear Tamil Narrator", Elias is "Sandy – Tamil", Dr. Shaw is "Nila", Daniel is "Antony" (radio-filtered when he speaks through the towers) and ORACLE is "Rajan". The same workflow can voice the remaining dialogue as budget allows: the free ElevenLabs tier covers about 10,000 characters a month.
 
 A line with a clip plays the clip. Every other line still uses the speech engine, so you can add voices a few characters at a time.
 

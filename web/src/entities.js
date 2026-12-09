@@ -459,7 +459,7 @@ function updateVehicle(e, dt, d) {
   const g = e.speed < 0.3 ? 0 : e.speed < 3 ? 1 : e.speed < 6 ? 2 : e.speed < 10 ? 3 : 4;
   animHorse(e.horse, dt, e.speed, g, {});
   if (!e.alive && rider) e.hm.position.y = damp(e.hm.position.y, 0, 4, dt);
-  else if (rider) e.hm.position.y = e.horse.userData.rig.seat;
+  else if (rider) { e.hm.position.y = e.horse.userData.rig.seat; e.hm.position.z = e.horse.userData.rig.seatZ || 0; }
   animHuman(e.hm, dt, { mounted: e.alive, gait: g, ridePh: e.horse.userData.rig.phase, dead: !e.alive, speed: 0 });
   if (e.wheels) for (const w of e.wheels) w.rotation.x += e.speed * dt * 2;
 }

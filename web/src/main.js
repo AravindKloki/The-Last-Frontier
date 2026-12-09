@@ -204,7 +204,7 @@ function loop(now) {
   if (G.mode !== 'menu' && G.mode !== 'panel' && G.mode !== 'doc') updateEnv(live ? dt : rdt * 0.4);
   animateWorld(rdt, env.night);
   updateFx(dt);
-  updateAudio(rdt, { combat, rain: env.rain, speed: P.speed, altitude: P.pos.y, inTown: Math.hypot(P.pos.x, P.pos.z) < 90 });
+  updateAudio(rdt, { combat, mode: G.mode, night: env.night, pos: P.pos, rain: env.rain, speed: P.speed, altitude: P.pos.y, inTown: Math.hypot(P.pos.x, P.pos.z) < 90 });
   updateHUD(rdt);
   updateLights(camera); updateCull(rdt, camera);
   renderer.render(scene, camera);

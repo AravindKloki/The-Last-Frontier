@@ -4,6 +4,7 @@
 //   opening   — a new game: the valley at dusk, Blackwood, the seized ranch, then Elias on Pine Ridge Road
 //   chapter openers (first mission of Chapters 2–8), Saint Creek at night, the brothers' reunion, ORACLE's core,
 //   and the epilogue at the Carter ranch, which changes with the ending.
+import { CUES } from './music.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { G } from './util.js';
 import { LOC, PROPS, heightAt } from './world.js';
@@ -142,7 +143,7 @@ export function playCutscene(id, done) {
   const def = make();
   cs = { id, def, i: -1, t: 0, st: 0, done, prevMode: G.mode, hour: env.hour };
   if (def.hour != null) env.hour = def.hour;
-  G.mode = 'cinematic'; document.exitPointerLock?.();
+  G.mode = 'cinematic'; G.csCue = CUES[id] || null; document.exitPointerLock?.();
   document.getElementById('lbox')?.classList.add('on');
   el.classList.add('on'); skipEl.textContent = tr('Space — skip');
   next();
@@ -187,7 +188,7 @@ export function updateCutscene() {
 export function endCutscene() {
   if (!cs) return;
   const c = cs; cs = null; hush();
-  el.classList.remove('on'); capEl.classList.remove('on'); G.csSlow = 1;
+  el.classList.remove('on'); capEl.classList.remove('on'); G.csSlow = 1; G.csCue = null;
   const canvas = G.renderer?.domElement || document.querySelector('canvas'); if (canvas) canvas.style.filter = '';
   document.getElementById('lbox')?.classList.remove('on');
   if (G.mode === 'cinematic') G.mode = 'play';

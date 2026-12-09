@@ -114,7 +114,7 @@ export function animHuman(root, dt, s) {
   // arms: counter-swing, elbows bend more when running
   const armA = lerp(0.45, 0.8, run) * sw;
   let la = Math.sin(ph) * armA + breathe * 0.02, ra = -Math.sin(ph) * armA + breathe * 0.02, le = -0.18 - lerp(0.2, 1.25, run) * sw, re = le, lz = 0.06, rz = -0.06;
-  if (s.mounted) { la = ra = -0.7; le = re = -0.6; }
+  if (s.mounted) { la = ra = -0.42; le = re = -1.0; lz = 0.12; rz = -0.12; } // hands low on the reins
   if (s.draw) { ra = -0.2; re = -0.9; }
   if (s.aim > 0.01) {
     const p = -Math.PI / 2 - (s.aimPitch || 0);
