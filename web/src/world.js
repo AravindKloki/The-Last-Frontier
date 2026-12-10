@@ -374,6 +374,7 @@ let intTimer = 0;
 function updateInteriors(dt, night) {
   const P = G.player; if (!P) return;
   intTimer -= dt; const scan = intTimer <= 0; if (scan) intTimer = 0.25;
+  if (scan) G.indoors = interiors.some((I) => I.inside);
   for (const I of interiors) {
     const dx = P.pos.x - I.x, dz = P.pos.z - I.z;
     if (scan) {
@@ -474,7 +475,21 @@ export function buildWorld(scene, quality) {
   const tg = new THREE.BufferGeometry();
   tg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); tg.setAttribute('color', new THREE.BufferAttribute(col, 3));
   tg.setIndex(new THREE.BufferAttribute(idx, 1)); tg.computeVertexNormals();
-  const terrain = new THREE.Mesh(tg, triplanar(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground', { macro: true })); terrain.receiveShadow = true; scene.add(terrain);
+  // drawn as a grid of chunks sharing the same vertex buffers, so the GPU skips the ground behind and beside the camera
+  const tmat = triplanar(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground', { macro: true });
+  const CH = 10, cs = N / CH, terrain = new THREE.Group(); terrain.userData.noCull = true; scene.add(terrain);
+  for (let cj = 0; cj < CH; cj++) for (let ci = 0; ci < CH; ci++) {
+    const ci0 = new Uint32Array(cs * cs * 6); let q = 0, lo = 1e9, hi = -1e9;
+    for (let j = cj * cs; j < (cj + 1) * cs; j++) for (let i = ci * cs; i < (ci + 1) * cs; i++) { const o = (j * N + i) * 6; for (let k = 0; k < 6; k++) ci0[q++] = idx[o + k]; }
+    for (let j = cj * cs; j <= (cj + 1) * cs; j++) for (let i = ci * cs; i <= (ci + 1) * cs; i++) { const h = HM[j * V + i]; if (h < lo) lo = h; if (h > hi) hi = h; }
+    const cg = new THREE.BufferGeometry();
+    for (const a of ['position', 'normal', 'color']) cg.setAttribute(a, tg.getAttribute(a));
+    cg.setIndex(new THREE.BufferAttribute(ci0, 1));
+    const x0 = -HALF + ci * cs * CELL, z0 = -HALF + cj * cs * CELL, w = cs * CELL;
+    cg.boundingBox = new THREE.Box3(new THREE.Vector3(x0, lo, z0), new THREE.Vector3(x0 + w, hi, z0 + w));
+    cg.boundingSphere = cg.boundingBox.getBoundingSphere(new THREE.Sphere());
+    const cm = new THREE.Mesh(cg, tmat); cm.receiveShadow = true; cm.userData.noCull = true; terrain.add(cm);
+  }
   const wn = waterNormals(); wn.repeat.set(180, 180); waterTex = wn;
   const water = new THREE.Mesh(new THREE.PlaneGeometry(SIZE * 2, SIZE * 2), new THREE.MeshPhongMaterial({ color: 0x2f6170, transparent: true, opacity: 0.84, shininess: 120, specular: 0x9ab8c8, normalMap: wn, normalScale: new THREE.Vector2(0.45, 0.45) }));
   water.rotation.x = -Math.PI / 2; water.position.y = WATER_Y; scene.add(water); waterMesh = water;

@@ -11,13 +11,17 @@ export const NO_CULL = (o) => { o.userData.noCull = true; return o; };
 
 function register(o) {
   seen.add(o);
-  if (o.userData.noCull || o.isLight || o.isCamera || o.isInstancedMesh || o.isPoints || o.isSprite) return;
+  if (o.userData.noCull || o.isLight || o.isCamera || o.isPoints || o.isSprite) return;
+  if (o.isInstancedMesh) { // only instanced groups built per site (one cluster each) can be culled as a whole
+    if (!o.userData.site) return; if (!o.boundingSphere) o.computeBoundingSphere();
+    const r = o.boundingSphere.radius; list.push({ o, c: o.boundingSphere.center, r, max: 420 + r, on: true }); return;
+  }
   let r;
   if (o.userData.rig || o.isSkinnedMesh) r = 1.2;
   else { box.setFromObject(o); if (box.isEmpty()) return; box.getBoundingSphere(sph); r = sph.radius; }
   if (r > 60) return; // terrain, water, sky, landmarks: always drawn (landmarks run their own level of detail)
   const qk = G.settings?.quality === 'low' ? 0.7 : 1; // low-end: draw small things less far
-  list.push({ o, max: Math.min(900, Math.max(o.userData.rig ? 220 : 150, r * 45)) * qk, on: true });
+  list.push({ o, r, max: Math.min(900, Math.max(o.userData.rig ? 220 : 150, r * 45)) * qk, on: true });
 }
 function setOn(e, on) {
   e.on = on;
@@ -28,10 +32,12 @@ export function updateCull(dt, cam) {
   if (!scene || (timer -= dt) > 0) return; timer = 0.35;
   for (const o of scene.children) if (!seen.has(o)) register(o);
   const zoom = Math.max(1, 55 / (cam.fov || 55)), cx = cam.position.x, cz = cam.position.z;
+  // nothing past the fog line can be seen (it is drawn in pure fog colour): never draw further than that
+  const fogFar = scene.fog ? scene.fog.far + 20 : 1e9;
   for (let i = list.length - 1; i >= 0; i--) {
     const e = list[i];
     if (!e.o.parent) { list.splice(i, 1); continue; }
-    const p = e.o.position, d = Math.hypot(p.x - cx, p.z - cz), lim = e.max * zoom;
+    const p = e.c || e.o.position, d = Math.hypot(p.x - cx, p.z - cz), lim = Math.min(e.max * zoom, fogFar + e.r);
     const on = e.on ? d < lim * 1.08 : d < lim;
     if (on !== e.on) setOn(e, on);
   }

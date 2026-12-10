@@ -47,7 +47,7 @@ function showSub(who, line, t) {
   el.sub.classList.toggle('narr', !who); el.sub.classList.add('on');
   subT = Math.max(t, 1.2 + line.length * 0.06);
 }
-function bark(who, line) { const shown = tr(line); showSub(tr(who), shown, 3.5); speak(who, line.replace(/\{bounty\}/g, G.bounty), shown); }
+function bark(who, line, sex) { const shown = tr(line); showSub(tr(who), shown, 3.5); speak(who, line.replace(/\{bounty\}/g, G.bounty), shown, line, sex); }
 export function subtitle(text, t = 5) {
   const [enWho, enLine] = splitSpeaker(text), [who, line] = splitSpeaker(tr(text));
   showSub(who, line, t); if (enWho) speak(enWho.replace(/\s*\(.*\)$/, ''), enLine, line);
@@ -288,7 +288,7 @@ export function updateHUD(dt) {
   const w = WEAPONS[P.weapon]; el.wname.textContent = w.name;
   el.wammo.innerHTML = w.melee ? '' : `<b>${P.ammo[P.weapon].clip}</b>/${P.ammo[P.weapon].reserve}${P.reloadT > 0 ? ' <i>reloading</i>' : ''}`;
   el.money.textContent = `${G.money} FC`;
-  el.cross.className = (P.aim > 0.5 ? 'aim ' : '') + (P.weapon === 'knife' ? 'knife' : '');
+  el.cross.className = (P.aim > 0.5 ? 'aim ' : '') + (P.weapon === 'knife' ? 'knife' : ''); el.cross.style.display = P.car ? 'none' : '';
   el.cross.style.setProperty('--b', `${8 + P.bloom * 18 + (1 - P.aim) * 10}px`);
   el.vign.style.opacity = clamp((40 - P.hp) / 40, 0, 0.85);
   el.focusfx.classList.toggle('on', G.timeScale < 0.9);

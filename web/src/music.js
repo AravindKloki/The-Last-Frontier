@@ -91,7 +91,7 @@ const MOODS = {
   city: { bpm: 96, bars: [[48, 55, 60, 63], [44, 56, 60, 63], [46, 55, 58, 62], [43, 55, 59, 62]], lead: 'piano',
     play(t, s, ch) { I.bass(t, ch[0] - (s % 2 ? 0 : 12), 0.25, 0.1); if (s % 4 === 2) I.snare(t, 0.05); if (s % 2 === 0) I.tick(t, 0.025); if (s % 8 === 0 || s % 8 === 3) I.piano(t, ch[1 + (s % 3)] + 12, 0.04, 0.9); if (s % 16 === 0) I.pad(t, ch.slice(1), 4, 0.012, 1600); } },
   machine: { bpm: 70, vol: 1.3,  bars: [[36, 42, 48], [36, 43, 47], [36, 42, 49], [35, 42, 47]],
-    play(t, s, ch, bar, b8) { if (s % 8 === 0) { I.pad(t, ch, b8 * 8, 0.025, 420); I.choir(t, [ch[2] + 12], b8 * 8, 0.008); } if (Math.random() < 0.3) I.tick(t + Math.random() * 0.1, 0.02); if (s % 16 === 12) I.bell(t, ch[1] + 24, 0.018); } },
+    play(t, s, ch, bar, b8) { if (s % 8 === 0) { I.pad(t, ch, b8 * 8, 0.025, 420); I.choir(t, [ch[2] + 12], b8 * 8, 0.008); } if (Math.random() < 0.12) I.tick(t + Math.random() * 0.1, 0.012); if (s % 16 === 12) I.bell(t, ch[1] + 24, 0.018); } },
   combat: { bpm: 138, vol: 0.5,  bars: am, mel: COMBAT_MOTIF, melEvery: 2, lead: 'harmonica', fast: true,
     play(t, s, ch) { if (s % 4 === 0) I.kick(t, 0.35); if (s % 4 === 2) I.snare(t, 0.12); I.shaker(t, 0.02); I.bass(t, ch[0] - 12 + (s % 4 === 3 ? 12 : 0), 0.2, 0.11);
       if (s % 8 === 0) I.pad(t, ch.slice(1), 1.6, 0.018, 2200); if (s % 16 === 0) I.timpani(t, ch[0] - 12, 0.2); } },

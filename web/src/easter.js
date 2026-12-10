@@ -8,7 +8,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { MeshoptDecoder } from '../vendor/meshopt_decoder.module.js';
 import { G, damp, dampAngle, clamp, angDiff } from './util.js';
-import { LOC, PROPS, heightAt, colliders, box, mat, signTex, prop } from './world.js';
+import { LOC, PROPS, heightAt, colliders, box, mat, signTex, prop, resolve, WATER_Y, HALF } from './world.js';
 import { DOCS } from './data.js';
 import { sfx } from './audio.js';
 import { setFlag } from './quests.js';
@@ -18,15 +18,16 @@ import { triplanar } from './tex.js';
 
 const F = () => G.flags;
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-const EGGS = [['egg_car', 'The Last Supercar'], ['egg_echo', 'Echo of 2071'], ['egg_city', "Tomorrow's City"], ['egg_palace', 'The Snow Palace']];
+const EGGS = [['egg_car', 'The Last Supercar'], ['egg_echo', 'Echo of 2071'], ['egg_city', "Tomorrow's City"], ['egg_palace', 'The Snow Palace'],
+  ['egg_code', 'The Old Cheat'], ['egg_respect', 'Respects Paid'], ['egg_block', 'The Floating Crate'], ['egg_knee', 'The Retired Deputy']];
 let scene, envMap, eggs = [];
 
 function found(flag) {
   if (F()[flag]) return;
   setFlag(flag); sfx('egg');
   const n = EGGS.filter(([f]) => F()[f]).length, name = EGGS.find(([f]) => f === flag)[1];
-  G.ui.toast(`Easter egg ${n}/4 — ${name}`, 'big');
-  if (n === 4) G.after.push(() => G.ui.toast('Every relic of the old world found. ORACLE remembers you.', 'big'));
+  G.ui.toast(`Easter egg ${n}/${EGGS.length} — ${name}`, 'big');
+  if (n === EGGS.length) G.after.push(() => G.ui.toast('Every relic of the old world found. ORACLE remembers you.', 'big'));
 }
 // a soft sky-coloured environment so metal and car paint read properly under the game's simple lights
 function makeEnvMap(renderer) {
@@ -50,9 +51,11 @@ export function initEaster(sc, renderer) {
   scene = sc; envMap = makeEnvMap(renderer);
   addTA(TA_EGGS);
   Object.assign(DOCS, {
+    egg_knee: { title: 'Notice nailed to the station wall', body: 'DEPUTY FOR HIRE — RETIRED\n\nI used to ride patrol like you, stranger.\nThen I took a slug in the knee.\n\nNow I sit on this bench and watch the trains not come.\nWill swap stories for coffee.\n\n— W. Pruett' },
     egg_city: { title: 'Brass plaque on the model', body: 'SAINT CREEK · 2200\nTHE RESTORATION — PHASE ONE\n\nPower for every home. Roads for every wheel. ORACLE in every street.\n\nApproved: ▲\n\nThere is not a single horse anywhere in the model.' },
   });
   eggs = [carEgg(), echoEgg(), cityEgg(), palaceEgg()]; G.eggs = eggs;
+  homageEggs();
 }
 export function updateEaster(dt) {
   const P = G.player; if (!P) return;
@@ -85,16 +88,50 @@ function carEgg() {
   PROPS.eggTarp = new THREE.Vector3(gx - 0.5, gy, gz + 1.8);
   G.props.push({ pos: PROPS.eggTarp, label: 'Pull back the dusty tarp', r: 3, can: () => E.tarpT < 0, use: () => { E.tarpT = 0; sfx('swing'); } });
   const keyPos = new THREE.Vector3();
-  G.props.push({ pos: keyPos, label: 'Turn the old key', r: 3, can: () => { if (!E.car || E.tarpT < 1.1 || E.run || E.ign) return false; keyPos.copy(E.car.position); keyPos.x += Math.sin(E.yaw + 1.57) * 1.6; keyPos.z += Math.cos(E.yaw + 1.57) * 1.6; return true; }, use: () => ignite() });
+  G.props.push({ pos: keyPos, label: 'Turn the old key', r: 3, can: () => { if (!E.car || E.tarpT < 1.1 || E.ready || E.ign || E.drive) return false; seatSide(); return true; }, use: () => ignite() });
+  G.props.push({ pos: keyPos, label: 'Drive the supercar', r: 3.2, can: () => { if (!E.car || !E.ready || E.drive || G.player.mounted || G.player.car) return false; seatSide(); return true; }, use: () => enter() });
+  function seatSide() { keyPos.copy(E.car.position); keyPos.x += Math.sin(E.yaw + 1.57) * 1.6; keyPos.z += Math.cos(E.yaw + 1.57) * 1.6; }
   function ignite() {
     E.ign = 2.2; sfx('ignite', E.car.position); G.ui.subtitle('Elias: A wagon with no horse... So the old stories were true.', 4.5);
     found('egg_car');
   }
-  function startDrive() {
-    const rel = [[16, 3], [25, 11], [27, 22], [17, 30], [5, 27], [1, 17], [6, 8], [13, 2.5], [13, 1]];
-    const pts = [E.car.position.clone()]; if (E.car.position.distanceTo(inside) < 2) pts.push(new THREE.Vector3(gx + 4, 0, gz));
-    for (const [x, z] of rel) pts.push(new THREE.Vector3(gx + x, 0, gz + z));
-    E.run = new THREE.CatmullRomCurve3(pts, false, 'centripetal'); E.len = E.run.getLength(); E.s = 0; E.speed = 0;
+  // ---- driving: W/S or the stick for throttle and brake, A/D to steer, Shift to boost, Space for the handbrake, F to get out ----
+  const nxt = new THREE.Vector3();
+  const driver = {
+    get yaw() { return E.yaw; }, get speed() { return E.speed; },
+    seat: (out) => out.set(E.car.position.x, E.car.position.y, E.car.position.z),
+    drive: (dt, inF, inS, boost, play, brake) => {
+      const top = boost ? 34 : 24;
+      if (inF > 0.05) E.speed += inF * (E.speed < -0.5 ? 18 : 9 + (boost ? 4 : 0)) * dt;
+      else if (inF < -0.05) E.speed += inF * (E.speed > 0.5 ? 18 : 6) * dt;
+      else E.speed = damp(E.speed, 0, 0.5, dt);
+      if (brake) E.speed = damp(E.speed, 0, 4, dt);
+      E.speed = clamp(E.speed, -9, top);
+      const steerMax = 0.6 / (1 + Math.abs(E.speed) * 0.045);
+      E.steer = damp(E.steer || 0, -inS * steerMax, 7, dt);
+      const yawRate = (E.steer * E.speed) / 2.6 * (brake && Math.abs(E.speed) > 8 ? 1.5 : 1);
+      E.yaw += yawRate * dt;
+      nxt.set(E.car.position.x + Math.sin(E.yaw) * E.speed * dt, 0, E.car.position.z + Math.cos(E.yaw) * E.speed * dt);
+      nxt.y = heightAt(nxt.x, nxt.z);
+      const lim = HALF - 12, wet = nxt.y < WATER_Y - 0.4, steep = Math.abs(nxt.y - E.car.position.y) > Math.max(0.6, Math.abs(E.speed * dt) * 1.4);
+      const before = nxt.clone(), hit = resolve(nxt, 1.5);
+      if (wet || steep || Math.abs(nxt.x) > lim || Math.abs(nxt.z) > lim || (hit && before.distanceToSquared(nxt) > 1e-4)) {
+        if (Math.abs(E.speed) > 6) { sfx('hit', E.car.position); G.shake = Math.max(G.shake || 0, Math.min(0.6, Math.abs(E.speed) * 0.02)); }
+        E.speed *= -0.25;
+      } else E.car.position.set(nxt.x, nxt.y, nxt.z);
+      for (const w of ['FL', 'FR']) if (E.wheels[w]) E.wheels[w].rotation.y = E.steer;
+      E.roll = damp(E.roll || 0, clamp(-yawRate * E.speed * 0.006, -0.08, 0.08), 6, dt);
+      if (Math.abs(E.speed) > 3 && Math.random() < dt * 14) puff(E.car, E);
+      E.pos.copy(E.car.position); E.lastAccel = inF;
+    },
+    exit: () => {
+      const P = G.player; E.drive = false; E.off = true; P.car = null; E.speed = 0;
+      seatSide(); P.pos.set(keyPos.x, heightAt(keyPos.x, keyPos.z), keyPos.z); sfx('ui');
+    },
+  };
+  function enter() {
+    const P = G.player; P.car = driver; E.drive = true; E.on = true; P.crouch = false; sfx('ignite', E.car.position);
+    G.ui.hint(G.touch ? 'Stick to drive · RUN to boost · JUMP to brake · EXIT to get out' : 'W/S throttle · A/D steer · Shift boost · Space handbrake · F to get out');
   }
   E.onLoad = (gl) => {
     const m = gl.scene; prep(m, { envK: 1 });
@@ -111,7 +148,7 @@ function carEgg() {
     m.traverse((o) => { if (o.isMesh) for (const mm of [].concat(o.material)) if (/Light/i.test(mm.name)) { mm.emissive = new THREE.Color(0xfff2c8); mm.emissiveIntensity = 0; E.lights.push(mm); } });
     // headlight beams: additive cones instead of real lights, so switching them on never recompiles the scene's shaders
     for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.ConeGeometry(1.6, 12, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); b.rotation.x = -Math.PI / 2; b.position.set(s * 0.6, 0.65, 8); b.userData.beam = true; root.add(b); E.lights.push(b); }
-    E.car = root; E.root = root; root.userData.dyn = true; scene.add(root);
+    E.car = root; E.root = root; root.userData.dyn = true; scene.add(root); if (F().egg_car) E.ready = true;
     E.yaw = Math.PI / 2; const at = F().egg_car_out ? park : inside; root.position.set(at.x, heightAt(at.x, at.z), at.z); root.rotation.y = E.yaw;
     if (F().egg_car_out) E.yaw = root.rotation.y = -Math.PI / 2 + 0.3;
     for (let i = 0; i < 20; i++) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.5, 6, 4), new THREE.MeshBasicMaterial({ color: 0xb8a588, transparent: true, opacity: 0, depthWrite: false })); p.visible = false; scene.add(p); E.dust.push({ m: p, t: 1 }); }
@@ -125,23 +162,10 @@ function carEgg() {
     }
     const car = E.car; if (!car) return;
     const setLights = (v) => { for (const l of E.lights) { if (l.userData?.beam) l.material.opacity = v * (0.07 + env.night * 0.1); else l.emissiveIntensity = v * 2.5; } };
-    if (E.ign > 0) { E.ign -= dt; const flick = E.ign > 1.2 ? (Math.sin(G.time * 40) > 0 ? 0.5 : 0) : 1; setLights(flick); E.on = true; if (E.ign <= 0) { E.ign = 0; startDrive(); } }
-    let accel = 0;
-    if (E.run) {
-      const rem = E.len - E.s, P = G.player, blocked = P.pos.distanceTo(car.position) < 4.5 && Math.abs(angDiff(E.yaw, Math.atan2(P.pos.x - car.position.x, P.pos.z - car.position.z))) < 0.9;
-      const want = blocked ? 0 : Math.min(12, Math.sqrt(Math.max(0, rem) * 2 * 3.2) + 0.4);
-      const ns = damp(E.speed, want, want > E.speed ? 1.6 : 3.2, dt); accel = (ns - E.speed) / Math.max(dt, 1e-4); E.speed = ns;
-      E.s = Math.min(E.len, E.s + E.speed * dt);
-      const u = E.s / E.len, p = E.run.getPointAt(u), tn = E.run.getTangentAt(Math.min(0.999, u + 0.002));
-      const yaw = Math.atan2(tn.x, tn.z), yawRate = angDiff(E.yaw, yaw) / Math.max(dt, 1e-4); E.yaw = yaw;
-      car.position.set(p.x, heightAt(p.x, p.z), p.z);
-      const steer = clamp(yawRate * 0.18, -0.5, 0.5);
-      for (const w of ['FL', 'FR']) if (E.wheels[w]) E.wheels[w].rotation.y = damp(E.wheels[w].rotation.y, steer, 8, dt);
-      E.roll = damp(E.roll || 0, clamp(-yawRate * E.speed * 0.006, -0.08, 0.08), 6, dt);
-      if (E.speed > 3 && Math.random() < dt * 14) puff(car, E);
-      if (E.s >= E.len - 0.05 && E.speed < 0.3) { E.run = null; E.speed = 0; setFlag('egg_car_out'); E.die = 2.5; }
-    }
-    if (E.die > 0) { E.die -= dt; setLights(E.die > 1 ? (Math.sin(G.time * 30) > 0.3 ? 0.6 : 0.1) : 0); if (E.die <= 0) { E.on = false; G.ui.subtitle('Elias: ...and the old stories always end the same way. Out of fuel.', 4); } }
+    if (E.ign > 0) { E.ign -= dt; const flick = E.ign > 1.2 ? (Math.sin(G.time * 40) > 0 ? 0.5 : 0) : 1; setLights(flick); E.on = true; if (E.ign <= 0) { E.ign = 0; E.ready = true; E.off = true; G.ui.hint('The engine purrs. Climb in and drive.'); } }
+    let accel = (E.lastAccel || 0) * 4; E.lastAccel = 0;
+    if (!E.drive) E.speed = damp(E.speed, 0, 3, dt);
+    if (E.drive) setLights(env.night > 0.3 ? 1 : 0.35); else if (E.off) { E.off = false; E.on = false; setLights(0); }
     // wheels roll with distance travelled, the body pitches with acceleration and the slope, and shivers at idle
     for (const w of Object.values(E.wheels)) w.rotation.x += (E.speed * dt) / E.wheelR;
     fwd.set(Math.sin(E.yaw), 0, Math.cos(E.yaw));
@@ -152,7 +176,7 @@ function carEgg() {
     if (E.on && (E.motorT -= dt) <= 0 && d < 120) { E.motorT = 0.11; G.motorPitch = 42 + E.speed * 9; sfx('motor', car.position); }
     for (const p of E.dust) if (p.m.visible) { p.t += dt * 0.8; p.m.position.y += dt * 0.8; p.m.scale.setScalar(0.6 + p.t * 2.4); p.m.material.opacity = 0.35 * (1 - p.t); if (p.t >= 1) p.m.visible = false; }
     // a parked car is solid
-    const P = G.player; if (!E.run) { const dx = P.pos.x - car.position.x, dz = P.pos.z - car.position.z, dd = Math.hypot(dx, dz); if (dd < 2.2 && dd > 0.01 && !P.mounted) { P.pos.x = car.position.x + (dx / dd) * 2.2; P.pos.z = car.position.z + (dz / dd) * 2.2; } }
+    const P = G.player; if (!E.drive) { const dx = P.pos.x - car.position.x, dz = P.pos.z - car.position.z, dd = Math.hypot(dx, dz); if (dd < 2.2 && dd > 0.01 && !P.mounted) { P.pos.x = car.position.x + (dx / dd) * 2.2; P.pos.z = car.position.z + (dz / dd) * 2.2; } }
   };
   return E;
 }
@@ -265,7 +289,66 @@ function palaceEgg() {
   return E;
 }
 
+// ---------------------------------------------------------------- 5–8 · Nods to the games that came before
+// Small homages, built from the game's own pieces: no models to load, nothing running until you are near.
+function homageEggs() {
+  // 5 · the most famous cheat code there is: up up down down left right left right B A
+  const SEQ = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'KeyB', 'KeyA']; let at = 0;
+  addEventListener('keydown', (e) => {
+    at = e.code === SEQ[at] ? at + 1 : e.code === SEQ[0] ? 1 : 0;
+    if (at < SEQ.length) return; at = 0;
+    const P = G.player; if (!P || G.mode !== 'play') return;
+    P.hp = P.maxHp || 100; P.stamina = 100; sfx('coin');
+    G.ui.subtitle('ORACLE: Old-world cheat accepted. Thirty lives is against the rules out here... have a full canteen instead.', 5);
+    found('egg_code');
+  });
+  // 6 · a lone grave on the ridge above the ranch, with the prompt every soldier knows
+  const r = LOC.ranch, gx = r.x + 38, gz = r.z - 30, gy = heightAt(gx, gz), g = new THREE.Group(); g.position.set(gx, gy, gz); g.rotation.y = 0.6; scene.add(g);
+  box(0.14, 1.3, 0.14, 0x6b5236, 0, 0.65, 0, g, 'plank'); box(0.8, 0.14, 0.12, 0x6b5236, 0, 0.98, 0, g, 'plank');
+  box(0.9, 0.18, 1.9, 0x5c4a36, 0, 0.09, 0.9, g, 'dirt');
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.14), new THREE.MeshBasicMaterial({ map: signTex('UNKNOWN SOLDIER') })); plate.position.set(0, 0.98, 0.07); g.add(plate);
+  colliders.push({ x0: gx - 0.3, x1: gx + 0.3, z0: gz - 0.3, z1: gz + 0.3, y0: gy, y1: gy + 1.4 });
+  let paid = 0;
+  G.props.push({ pos: new THREE.Vector3(gx, gy, gz), label: 'Press F to pay respects', key: 'F', r: 2.4, use: () => {
+    paid++; sfx('egg'); G.ui.subtitle(paid === 1 ? 'Elias: Whoever you were... rest easy.' : 'Elias: Respects paid. Again.', 3.5);
+    if (paid === 1) found('egg_respect'); else if (paid === 5) G.ui.toast('Somewhere, a chat window fills with Fs.');
+  } });
+  // 7 · a crate with a question mark, hanging in the air near the station. Bump it from below for coins.
+  const st = LOC.station, bx = st.x - 14, bz = st.z + 10, by = heightAt(bx, bz) + 2.6;
+  const q = document.createElement('canvas'); q.width = q.height = 64; const c = q.getContext('2d');
+  c.fillStyle = '#d89a2a'; c.fillRect(0, 0, 64, 64); c.strokeStyle = '#6a3c10'; c.lineWidth = 6; c.strokeRect(3, 3, 58, 58);
+  c.fillStyle = '#fff4d0'; c.font = 'bold 44px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', 32, 35);
+  const qt = new THREE.CanvasTexture(q); qt.colorSpace = THREE.SRGBColorSpace; qt.magFilter = THREE.NearestFilter;
+  const qm = new THREE.MeshLambertMaterial({ map: qt, emissive: 0x3a2400 });
+  const blk = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), qm); blk.position.set(bx, by, bz); blk.castShadow = true; scene.add(blk);
+  const B = { left: F().egg_block ? 0 : 8, bump: 0 };
+  const spent = () => { qm.map = null; qm.color.set(0x7a5a3a); qm.emissive.set(0); qm.needsUpdate = true; };
+  if (!B.left) spent();
+  G.props.push({ pos: new THREE.Vector3(bx, by - 2.2, bz), label: 'Jump and bump the floating crate', r: 1.8, can: () => B.left > 0, use: () => {
+    B.left--; B.bump = 0.25; G.money += 1; sfx('coin');
+    if (B.left === 7) G.ui.hint('A coin pops out. There seem to be more inside.');
+    if (!B.left) { spent(); found('egg_block'); G.ui.subtitle('Elias: Eight credits from a box in the sky. This valley gets stranger every day.', 4.5); }
+  } });
+  // 8 · a retired lawman's notice at the station, with the injury every guard seems to share
+  const nx = st.x + 6, nz = st.z - 8, ny = heightAt(nx, nz), n = new THREE.Group(); n.position.set(nx, ny, nz); scene.add(n);
+  box(0.1, 1.6, 0.1, 0x5a4028, -0.45, 0.8, 0, n, 'plank'); box(0.1, 1.6, 0.1, 0x5a4028, 0.45, 0.8, 0, n, 'plank'); box(1.1, 0.7, 0.06, 0x7a5c3a, 0, 1.3, 0, n, 'plank');
+  const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.6), new THREE.MeshLambertMaterial({ color: 0xe8dcc0 })); paper.position.set(0.1, 1.3, 0.04); paper.rotation.z = 0.05; n.add(paper);
+  G.props.push({ pos: new THREE.Vector3(nx, ny, nz + 0.8), label: 'Read the notice', r: 2.2, use: () => { found('egg_knee'); G.after.push(() => G.ui.showDoc('egg_knee')); } });
+  eggs.push({ pos: new THREE.Vector3(bx, 0, bz), state: 'ready', update: (dt, d) => { if (d > 120) return; blk.rotation.y += dt * 0.6; B.bump = Math.max(0, B.bump - dt); blk.position.y = by + Math.sin(G.time * 2) * 0.08 + Math.sin(B.bump * 12.6) * 0.3 * (B.bump > 0); } });
+}
+
 const TA_EGGS = {
+  'ORACLE: Old-world cheat accepted. Thirty lives is against the rules out here... have a full canteen instead.': 'ORACLE: பழைய உலகக் குறுக்கு வழி ஏற்கப்பட்டது. முப்பது உயிர் இங்கே விதிக்கு எதிரானது... அதுக்குப் பதிலா முழு தண்ணீர்க் குடுவை எடுத்துக்கோ.',
+  'Press F to pay respects': 'மரியாதை செலுத்த F அழுத்து',
+  'Elias: Whoever you were... rest easy.': 'எலியாஸ்: நீ யாரா இருந்தாலும்... நிம்மதியா ஓய்வெடு.',
+  'Elias: Respects paid. Again.': 'எலியாஸ்: மரியாதை செலுத்தியாச்சு. மறுபடியும்.',
+  'Somewhere, a chat window fills with Fs.': 'எங்கோ ஒரு அரட்டைச் சாளரம் F எழுத்துகளால் நிரம்புகிறது.',
+  'Jump and bump the floating crate': 'குதித்து மிதக்கும் பெட்டியை முட்டு',
+  'A coin pops out. There seem to be more inside.': 'ஒரு நாணயம் துள்ளி வருகிறது. உள்ளே இன்னும் இருக்கிற மாதிரி தெரியுது.',
+  'Elias: Eight credits from a box in the sky. This valley gets stranger every day.': 'எலியாஸ்: வானத்துல மிதக்குற பெட்டியிலிருந்து எட்டு கிரெடிட். இந்தப் பள்ளத்தாக்கு நாளுக்கு நாள் விசித்திரமாகுது.',
+  'Read the notice': 'அறிவிப்பைப் படி',
+  'The Old Cheat': 'பழைய குறுக்கு வழி', 'Respects Paid': 'மரியாதை செலுத்தப்பட்டது', 'The Floating Crate': 'மிதக்கும் பெட்டி', 'The Retired Deputy': 'ஓய்வுபெற்ற துணை ஷெரிப்',
+
   'Elias: A wagon with no horse... So the old stories were true.': 'எலியாஸ்: குதிரை இல்லாத வண்டி... அப்போ பழைய கதைகள் எல்லாம் உண்மைதான்.',
   'Elias: ...and the old stories always end the same way. Out of fuel.': 'எலியாஸ்: ...பழைய கதைகள் எப்பவுமே இப்படித்தான் முடியும். எரிபொருள் தீர்ந்துடுச்சு.',
   'ORACLE: Archive playback. Saint Creek, Fifth Avenue — the last evening before the Silence.': 'ORACLE: காப்பகப் பதிவு. செயிண்ட் க்ரீக், ஐந்தாவது தெரு — பேரமைதிக்கு முந்தைய கடைசி மாலை.',

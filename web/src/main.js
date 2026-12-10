@@ -40,7 +40,7 @@ G.hasSave = () => !!store.get(SAVE);
 
 const loading = document.getElementById('loading'), bar = document.getElementById('lbar');
 const canvas = document.getElementById('c');
-let renderer, scene, camera, prBase = 1, prScale = 1, frAvg = 16, drsT = 4;
+let renderer, scene, camera, prBase = 1, prScale = 1, frAvg = 16, drsT = 4, drsUp = 0, drsHold = 4;
 
 function boot() {
   const q = G.settings.quality;
@@ -193,9 +193,13 @@ function loop(now) {
   updatePad(rdt);
   // dynamic resolution: slow frames lower the render scale step by step, fast ones win it back
   frAvg += (rdt * 1000 - frAvg) * 0.05;
+  // aims for 60 fps: below ~57 it steps down; it only steps back up after a long run of steady full-rate frames,
+  // and waits longer after each drop so it never see-saws between two scales
   if (G.mode === 'play' && (drsT -= rdt) <= 0) {
-    drsT = 1.5; const floor = G.settings.quality === 'low' ? 0.5 : 0.65;
-    const next = frAvg > 26 ? Math.max(floor, prScale - 0.1) : frAvg < 18 ? Math.min(1, prScale + 0.05) : prScale;
+    drsT = 1; const floor = G.settings.quality === 'low' ? 0.5 : 0.6;
+    let next = prScale;
+    if (frAvg > 17.6) { next = Math.max(floor, prScale - (frAvg > 25 ? 0.15 : 0.08)); drsUp = 0; drsHold = Math.min(30, drsHold + 6); }
+    else if (frAvg < 17.1 && (drsUp += 1) > drsHold) { next = Math.min(1, prScale + 0.05); drsUp = 0; }
     if (Math.abs(next - prScale) > 0.01) { prScale = next; renderer.setPixelRatio(prBase * prScale); renderer.setSize(innerWidth, innerHeight); }
   }
   const live = G.mode === 'play' || G.mode === 'dialogue';

@@ -103,7 +103,10 @@ export function sfx(name, pos) {
 export function updateAudio(dt, ctx) {
   if (!ac || ac.state !== 'running') return;
   const t = ac.currentTime;
-  windG.gain.setTargetAtTime(0.05 + (ctx.speed || 0) * 0.006 + (ctx.altitude > 60 ? 0.06 : 0), t, 0.5);
+  // wind comes in slow gusts rather than a constant hiss: near silent in calm spells, never indoors, in menus or dialogue
+  const gust = Math.max(0, Math.sin(t * 0.21) * 0.6 + Math.sin(t * 0.077 + 1.3) * 0.5 - 0.15);
+  const open = G.indoors || ctx.mode !== 'play' ? 0 : 1;
+  windG.gain.setTargetAtTime(open * (0.004 + gust * 0.022 + Math.min(0.03, (ctx.speed || 0) * 0.0025) + (ctx.altitude > 60 ? 0.02 : 0)), t, 1.2);
   rainG.gain.setTargetAtTime(ctx.rain * 0.22, t, 0.8);
   updateMusic(ctx);
 }

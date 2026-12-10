@@ -80,10 +80,12 @@ function makeSet(trees, near, far, targetH, procedural) {
 
 function refresh(set, cx, cz, R) {
   const { trees, pick, nearIM, farIM, xf, col, procedural, procM, procC } = set;
+  const F = scene.fog ? scene.fog.far + 40 : 1e9, F2 = F * F; // trees past the fog line are invisible: skip them
   const R2 = R * R, fc = new Array(nearIM.length).fill(0), nc = new Array(nearIM.length).fill(0);
   let pc = 0;
   for (let i = 0; i < trees.length; i++) {
     const t = trees[i], k = pick[i], d2 = (t.x - cx) ** 2 + (t.z - cz) ** 2;
+    if (d2 > F2) continue;
     if (d2 < R2) { for (const im of nearIM[k]) { im.setMatrixAt(nc[k], xf[i]); im.setColorAt(nc[k], col[i]); } nc[k]++; }
     else if (farIM) { for (const im of farIM[k]) { im.setMatrixAt(fc[k], xf[i]); im.setColorAt(fc[k], col[i]); } fc[k]++; }
     else { procedural.forEach((im, j) => { im.setMatrixAt(pc, procM[j][i]); im.setColorAt(pc, procC[j][i]); }); pc++; }

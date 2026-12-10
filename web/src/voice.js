@@ -11,7 +11,7 @@ let voices = [];
 const load = () => { voices = S ? S.getVoices() : []; };
 if (S) { load(); S.addEventListener?.('voiceschanged', load); }
 
-const FEMALE = /mae|ruth|martha|evelyn|nora|lena|sara|rosa|ada|ella|widow|woman|girl|daughter|mother|nurse|elder lin|clara|ivy|june|maya|oracle/i;
+const FEMALE = /mrs\b|miss\b|lady|pruitt|nell|mae|ruth|martha|evelyn|nora|lena|sara|rosa|ada|ella|widow|woman|girl|daughter|mother|nurse|elder lin|clara|ivy|june|maya|oracle/i;
 const OLD = /doc|abe|elder|old|hollis|ashford|colonel|quartermaster|trapper|monk/i;
 const KID = /boy|kid|child/i;
 // hand-tuned leads; everybody else gets a profile from a hash of the name
@@ -47,9 +47,11 @@ export const lineId = (en) => hash((en || '').trim()).toString(36);
 // manifest: { "ext": "mp3", "en": ["id", ...], "ta": ["id", ...] }  ->  assets/voice/<lang>/<id>.<ext>
 let clips = null, audio = null;
 fetch('assets/voice/manifest.json').then((r) => (r.ok ? r.json() : null)).then((m) => { if (m) clips = { ext: m.ext || 'mp3', en: new Set(m.en || []), ta: new Set(m.ta || []) }; }).catch(() => {});
-function playClip(lang, en) {
+// shared bark lines may carry a second take in the other voice (<id>_m / <id>_f): a woman never barks in a man's voice
+function playClip(lang, en, g) {
   if (!clips) return false;
-  const id = lineId(en); if (!clips[lang]?.has(id)) return false;
+  let id = lineId(en); if (!clips[lang]?.has(id)) return false;
+  if (g && clips[lang].has(id + '_' + g)) id += '_' + g;
   audio?.pause(); audio = new Audio(`assets/voice/${lang}/${id}.${clips.ext}`);
   audio.volume = Math.min(1, (G.settings.volume ?? 1) * (G.settings.voiceVol ?? 1));
   audio.play().catch(() => {});
@@ -94,14 +96,16 @@ function directed(en) {
   if (/shout|yell|furious|angry|commanding/.test(d)) { rate *= 1.05; vol *= 1.1; }
   return { rate, pitch, vol };
 }
-export function speak(who, en, shown) {
+export function speak(who, en, shown, clipKey, sex) {
   if (!G.settings || G.settings.voice === 'off' || (G.settings.volume ?? 1) <= 0) return;
   const ta = G.settings.lang !== 'en';
   S?.cancel();
-  if (playClip(ta ? 'ta' : 'en', en) || (ta && playClip('en', en))) return;
+  const p = { ...profile(who) }; // copy: lead profiles are shared objects
+  if ((sex === 'f' || sex === 'm') && sex !== p.g) { p.g = sex; p.pitch = sex === 'f' ? 1.12 : 0.82; }
+  const g = p.g, key = clipKey || en; // clipKey: a template line ("{bounty} FC") recorded without its number
+  if (playClip(ta ? 'ta' : 'en', key, g) || (ta && playClip('en', key, g))) return;
   audio?.pause();
   if (!S) return;
-  const p = profile(who);
   let lang = ta ? 'ta' : 'en', text = ta ? shown : en;
   let v = pickVoice(lang, p.g, p.slot);
   if (!v && ta) { lang = 'en'; text = en; v = pickVoice('en', p.g, p.slot); }

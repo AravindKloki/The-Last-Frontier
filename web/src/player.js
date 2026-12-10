@@ -70,6 +70,7 @@ export function initPlayer(sc, cam) {
   Object.assign(P, { applyStart, damage, startDuel, fastTravel, eat, useItem });
 }
 export function applyStart(s) {
+  if (P.car) P.car.exit();
   const L = LOC.start;
   P.pos.set(s?.x ?? L.x, 0, s?.z ?? L.z); P.pos.y = heightAt(P.pos.x, P.pos.z);
   P.yaw = s?.yaw ?? 2.4; G.camYaw = P.yaw; P.dead = false; P.mounted = s ? !!s.mounted : true;
@@ -105,7 +106,7 @@ function findInteract() {
     bd = d; best = { label, fn, key };
   };
   if (!P.mounted) {
-    for (const it of G.props) if (!it.can || it.can()) consider(it.pos, it.r || 2.2, it.label, it.use);
+    for (const it of G.props) if (!it.can || it.can()) consider(it.pos, it.r || 2.2, it.label, it.use, it.key);
     for (const e of ents) {
       if (e.kind === 'human') {
         if (!e.alive) { if (e.loot && !e.looted) consider(e.pos, 2.2, 'Search body', () => { e.looted = true; act([['money', e.loot.money]]); if (e.loot.ammo) act([['ammo', e.loot.ammo, e.loot.ammo === 'rifle' ? 5 : 6]]); }); continue; }
@@ -245,23 +246,35 @@ const fwd = new THREE.Vector3(), right = new THREE.Vector3(), desired = new THRE
 // otherwise it drifts back in behind them (no fighting the mouse, no circling when only the stick is used)
 let lookClock = 0, lastLook = -9;
 const idleLook = () => lookClock - lastLook;
-// touch aim assist, as in mobile shooters: while aiming or firing, the sights ease onto the nearest hostile near the crosshair
+// touch aim assist, as in mobile shooters: while aiming or firing, the sights ease onto the nearest visible hostile near the crosshair.
+// Everything is measured along the real view ray (from the camera, which sits over the shoulder and is pushed in by walls),
+// because that ray is where the bullet goes; measuring from Elias's body would steer the crosshair beside the target.
+const _cd = new THREE.Vector3(), _td = new THREE.Vector3(), _tp = new THREE.Vector3();
 function aimAssist(dt, looking) {
-  let best = null, bd = 0.32;
+  G.assistLock = false;
+  camera.getWorldDirection(_cd); const cp = camera.position;
+  let best = null, bs = 1e9;
   for (const e of ents) {
     if (!e.alive || !e.hostile || !e.pos) continue;
-    const dx = e.pos.x - P.pos.x, dz = e.pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d > 75 || d < 1.5) continue;
-    const da = Math.abs(angDiff(Math.atan2(dx, dz), G.camYaw)); if (da < bd) { bd = da; best = [e, dx, dz, d]; }
+    const rg = e.model?.userData.rig; // aim at the real chest (or an animal's trunk), wherever the animation has put it
+    if (rg?.chest) { rg.chest.getWorldPosition(_tp); _tp.y += 0.22 * (e.model.scale.y || 1); } else if (rg?.trunk) rg.trunk.getWorldPosition(_tp);
+    else _tp.set(e.pos.x, e.pos.y + (e.kind === 'human' ? 1.3 : 0.55), e.pos.z);
+    _td.subVectors(_tp, cp); const d = _td.length(); if (d > 95 || d < 1.5) continue; _td.divideScalar(d);
+    const ang = Math.acos(clamp(_cd.dot(_td), -1, 1)); if (ang > 0.45) continue;
+    if (rayWorld(cp, _td, d) < d - 1.2) continue; // behind a wall or a hill: never pull towards what you cannot shoot
+    const score = ang + d * 0.002; if (score < bs) { bs = score; best = { ang, dir: _td.clone() }; }
   }
   if (!best) return;
-  const [e, dx, dz, d] = best, k = Math.min(1, dt * (looking ? 2.2 : 5));
-  G.camYaw += angDiff(Math.atan2(dx, dz), G.camYaw) * k;
-  const tp = Math.atan2((e.pos.y + (e.kind === 'human' ? 1.25 : 0.6)) - (P.pos.y + 1.55), d);
-  G.camPitch += (clamp(tp, -1, 0.75) - G.camPitch) * k * 0.6;
+  const k = Math.min(1, dt * (looking ? 4.5 : 10));
+  const ya = Math.atan2(_cd.x, _cd.z), pa = Math.asin(clamp(_cd.y, -1, 1));
+  const yt = Math.atan2(best.dir.x, best.dir.z), pt = Math.asin(clamp(best.dir.y, -1, 1));
+  G.camYaw += angDiff(ya, yt) * k; // angDiff(a, b) is b - a: turn from where the view points towards the target
+  G.camPitch = clamp(G.camPitch + (pt - pa) * k * 0.9, -1, 0.75);
+  G.assistLock = best.ang < 0.12;
 }
 export function updatePlayer(dt, rdt) {
   readPad();
-  const sens = 0.0022 * G.settings.sens * (P.aim > 0.5 ? 0.6 : 1);
+  const sens = 0.0022 * G.settings.sens * (P.aim > 0.5 ? 0.6 : 1) * (G.assistLock && G.touchAssist ? 0.5 : 1); // the sights get sticky over a target
   let lx = mdx, ly = mdy; mdx = mdy = 0;
   if (pad) { lx += pad.rx * 900 * rdt; ly += pad.ry * 700 * rdt; }
   lookClock += rdt;
@@ -270,11 +283,11 @@ export function updatePlayer(dt, rdt) {
   const play = G.mode === 'play' && !P.dead;
   // the muzzle climbs with each shot and settles back, so holding the trigger never walks the view up into the sky
   if (P.kick > 0) { const r = Math.min(P.kick, rdt * (0.12 + P.kick * 6)); G.camPitch -= r; P.kick -= r; }
-  if (play && G.touchAssist && (P.aim > 0.5 || mouse.l)) aimAssist(rdt, Math.abs(lx) + Math.abs(ly) > 2);
+  if (play && G.touchAssist && (P.aim > 0.5 || mouse.l) && !P.car) aimAssist(rdt, Math.abs(lx) + Math.abs(ly) > 2); else G.assistLock = false;
   const inF = play && !G.duel ? (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) - (pad ? pad.ly : 0) - stick.y : 0;
   const inS = play && !G.duel ? (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + (pad ? pad.lx : 0) + stick.x : 0;
   const sprint = keys.ShiftLeft || keys.ShiftRight || (pad && pad.ls);
-  const aimHeld = play && (mouse.r || (pad && pad.lt)) && !P.swim;
+  const aimHeld = play && (mouse.r || (pad && pad.lt)) && !P.swim && !P.car;
   P.aim = damp(P.aim, aimHeld ? 1 : 0, 14, rdt);
   P.bloom = Math.max(0, P.bloom - rdt * 1.6);
   P.fireCD -= dt; P.melee = Math.max(0, P.melee - dt * 3);
@@ -287,7 +300,7 @@ export function updatePlayer(dt, rdt) {
     wheel = 0;
     if (tap('KeyR')) reload();
     if (tap('KeyT')) { if (G.inv.tonic) useItem('tonic'); else G.ui.toast('No tonic'); }
-    if ((mouse.lp || (mouse.l && VIN.hold && WEAPONS[P.weapon].melee !== true && P.fireCD <= 0 && P.ammo[P.weapon]?.clip > 0)) && !P.swim && G.mode === 'play') { if (!G.duel || G.duel.phase === 'draw') fire(); }
+    if ((mouse.lp || (mouse.l && VIN.hold && WEAPONS[P.weapon].melee !== true && P.fireCD <= 0 && P.ammo[P.weapon]?.clip > 0)) && !P.swim && !P.car && G.mode === 'play') { if (!G.duel || G.duel.phase === 'draw') fire(); }
     mouse.lp = false;
     if (tap('KeyQ') && !G.duel) { if (P.focusOn) P.focusOn = false; else if (P.focus > 15) { P.focusOn = true; sfx('focus'); } }
     if (tap('KeyH') && !P.mounted) { H.called = true; sfx('whistle'); }
@@ -300,14 +313,16 @@ export function updatePlayer(dt, rdt) {
 
   // ---- movement ----
   fwd.set(Math.sin(G.camYaw), 0, Math.cos(G.camYaw)); right.set(-Math.cos(G.camYaw), 0, Math.sin(G.camYaw));
-  if (P.mounted) rideUpdate(dt, inF, inS, sprint, play);
+  if (P.car) { P.car.drive(dt, play ? inF : 0, play ? inS : 0, play && sprint, play, play && (keys.Space || keys.KeyX)); P.car.seat(P.pos); P.yaw = P.car.yaw; P.speed = 0; P.onGround = true;
+    if (Math.abs(P.car.speed) > 2 && idleLook() > 0.7) G.camYaw = dampAngle(G.camYaw, P.car.yaw + (P.car.speed < 0 ? Math.PI : 0), 2.2, dt); }
+  else if (P.mounted) rideUpdate(dt, inF, inS, sprint, play);
   else if (!P.dead) footUpdate(dt, inF, inS, sprint, play);
   if (!P.mounted) horseIdle(dt);
 
   // ---- interaction ----
-  P.interact = play && !G.duel ? findInteract() : null;
-  if (play && P.interact && tap('KeyE') && P.interact.key === 'E') P.interact.fn();
-  if (play && tap('KeyF')) { if (P.mounted) dismount(); else if (H.pos.distanceTo(P.pos) < 3.2) mount(); }
+  P.interact = play && !G.duel && !P.car ? findInteract() : null;
+  if (play && P.interact && tap('KeyE') && (P.interact.key === 'E' || P.interact.key === 'F')) P.interact.fn();
+  if (play && tap('KeyF')) { if (P.car) P.car.exit(); else if (P.interact?.key === 'F') P.interact.fn(); else if (P.mounted) dismount(); else if (H.pos.distanceTo(P.pos) < 3.2) mount(); }
 
   // ---- survival ----
   P.hunger = Math.max(0, P.hunger - dt * 0.07);
@@ -316,7 +331,7 @@ export function updatePlayer(dt, rdt) {
   if (P.hp < 30 && !P.dead && Math.floor(G.time * 1.2) !== Math.floor((G.time - dt) * 1.2)) sfx('heartbeat');
 
   // ---- model ----
-  P.model.position.copy(P.pos); P.model.rotation.y = P.yaw;
+  P.model.position.copy(P.pos); P.model.rotation.y = P.yaw; P.model.visible = !P.car;
   const wShow = P.aim > 0.3 || G.time - (P.lastShot || -9) < 2.5 || P.melee > 0 || (G.duel && G.duel.phase !== 'setup') ? P.weapon : null;
   P.aimPitch = G.camPitch;
   animHuman(P.model, dt, { speed: P.mounted ? 0 : P.speed, gait: H.gait, ridePh: H.model.userData.rig.phase, air: !P.onGround && !P.mounted && !P.swim, reload: P.reloadT > 0 ? 1 - P.reloadT / (WEAPONS[P.weapon].reload || 1) : 0, flinch: G.time - P.lastHurt < 0.05 ? 0.6 : 0, crouch: P.crouch, aim: wShow && P.weapon !== 'knife' ? Math.max(P.aim, G.time - (P.lastShot || -9) < 0.6 ? 0.8 : 0) : 0, aimPitch: P.aimPitch, mounted: P.mounted, dead: P.dead, weapon: wShow, melee: P.melee, draw: G.duel && G.duel.phase === 'wait' });
@@ -440,6 +455,7 @@ function updateCamera(dt) {
   camTarget.set(P.pos.x, P.pos.y + (P.mounted ? height - H.model.userData.rig.seat : height), P.pos.z);
   if (P.dead) camTarget.y = P.pos.y + 0.5;
   let dist = P.mounted ? 6.8 : 4.3, sh = 0.55;
+  if (P.car) { camTarget.y = P.pos.y + 1.7; dist = 7 + Math.abs(P.car.speed) * 0.07; sh = 0; }
   const rifleAim = P.weapon === 'rifle' && P.aim > 0.5;
   dist = lerp(dist, P.mounted ? 3.8 : 2.5, P.aim); sh = lerp(sh, 1.0, P.aim);
   sh *= G.shoulder || 1; // V swaps the camera to the other shoulder

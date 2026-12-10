@@ -91,7 +91,7 @@ export function updateSetpieces() {
   for (const s of sites) {
     const d = Math.hypot(P.pos.x - s.pos.x, P.pos.z - s.pos.z);
     if (!s.state && d < s.dist) { s.state = 'loading'; s.build().then((r) => { s.root = r; s.state = 'ready'; }, () => { s.state = 'missing'; }); }
-    if (s.root) s.root.visible = d < s.dist + 180;
+    if (s.root) s.root.visible = d < Math.min(s.dist + 180, (scene.fog ? scene.fog.far : 1e9) + 140); // past the fog it is only a fog-coloured shape
   }
 }
 
@@ -140,14 +140,18 @@ function buildKit(src) {
   const W = LOC.settle; for (const [dx, dz] of [[12, 8], [12.9, 9.2], [-24, -6], [26, 18]]) at('barrel', W.x + dx, W.z + dz, dx);
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
-  for (const [k, list] of Object.entries(place)) {
-    const pc = pieces[k]; if (!pc || !list.length) continue;
-    const im = new THREE.InstancedMesh(pc.geo, pc.mat, list.length); im.castShadow = im.receiveShadow = true;
-    list.forEach(([x, z, ry, s], i) => {
-      im.setMatrixAt(i, m4.compose(p.set(x, heightAt(x, z) - (k === 'palisade' ? 0.25 : 0), z), q.setFromEuler(e.set(0, ry, 0)), sc.set(s, s, s)));
-      if (k !== 'palisade') addObst(x, z, k === 'target' ? 0.7 : 0.45, 1.6);
-    });
-    im.computeBoundingSphere(); scene.add(im);
+  for (const [k, all] of Object.entries(place)) {
+    const pc = pieces[k]; if (!pc || !all.length) continue;
+    // one InstancedMesh per site (pieces within ~120 m of each other), so each yard is frustum- and distance-culled on its own
+    const groups = []; for (const it of all) { let g = groups.find((g) => Math.hypot(g.x - it[0], g.z - it[1]) < 120); if (!g) groups.push(g = { x: it[0], z: it[1], list: [] }); g.list.push(it); }
+    for (const { list } of groups) {
+      const im = new THREE.InstancedMesh(pc.geo, pc.mat, list.length); im.castShadow = im.receiveShadow = true; im.userData.site = true;
+      list.forEach(([x, z, ry, s], i) => {
+        im.setMatrixAt(i, m4.compose(p.set(x, heightAt(x, z) - (k === 'palisade' ? 0.25 : 0), z), q.setFromEuler(e.set(0, ry, 0)), sc.set(s, s, s)));
+        if (k !== 'palisade') addObst(x, z, k === 'target' ? 0.7 : 0.45, 1.6);
+      });
+      im.computeBoundingSphere(); scene.add(im);
+    }
   }
 }
 

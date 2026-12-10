@@ -427,7 +427,7 @@ function updateHuman(e, dt, far) {
       const roam = !!(e.def.sched || e.def.wander) && !night;
       if (tgt && moveTo(e, tgt.x + (roam ? e.mx || 0 : 0), tgt.z + (roam ? e.mz || 0 : 0), 1.5, dt, 1.2)) { if (night) e.model.visible = false; else pastime(e, dt, d, roam); }
       else { e.model.visible = true; e.gest = null; }
-      if (e.def.barks && d < 4.5 && (e.barkCD -= dt) <= 0 && G.mode === 'play' && !G.duel) { const b = BARKS[e.def.barks]; const pool = G.rep >= 10 ? b.good : G.rep <= -10 ? b.bad : b.any; G.ui.bark(e.name, pool[(R() * pool.length) | 0]); e.barkCD = 30; }
+      if (e.def.barks && d < 4.5 && (e.barkCD -= dt) <= 0 && G.mode === 'play' && !G.duel) { const b = BARKS[e.def.barks]; const pool = G.rep >= 10 ? b.good : G.rep <= -10 ? b.bad : b.any; G.ui.bark(e.name, pool[(R() * pool.length) | 0], e.def.sex); e.barkCD = 30; }
       else if (d >= 4.5) e.barkCD = Math.min(e.barkCD, 2);
     }
   }

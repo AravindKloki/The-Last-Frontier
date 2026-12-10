@@ -28,19 +28,21 @@ const CTRL = [
   ['use', 'USE', 'KeyE', 54, ['r', 'b', 150, 252]],
   ['horse', 'MOUNT', 'KeyF', 52, ['r', 'b', 66, 278]],
   ['tonic', 'TONIC', 'KeyT', 46, ['r', 'b', 330, 60]],
-  ['reflex', 'REFLEX', 'KeyQ', 46, ['r', 't', 340, 122]],
-  ['whistle', 'WHISTLE', 'KeyH', 46, ['r', 't', 284, 122]],
-  ['lantern', 'LAMP', 'KeyL', 46, ['r', 't', 228, 122]],
+  // small extras sit in a cluster on the upper left, clear of the crosshair and the thumb zones
+  ['reflex', 'REFLEX', 'KeyQ', 46, ['l', 't', 160, 100]],
+  ['whistle', 'WHISTLE', 'KeyH', 46, ['l', 't', 236, 100]],
+  ['lantern', 'LAMP', 'KeyL', 46, ['l', 't', 160, 165]],
 ];
 const TOP = [['edit', '⚙', 'edit'], ['map', 'MAP', 'KeyM'], ['journal', 'JOURNAL', 'KeyJ'], ['bag', 'BAG', 'KeyI'], ['full', '⛶', 'fs'], ['pause', '❚❚', 'Escape']];
-const STORE = 'tlf_touch_v1';
-const DEF = { scale: 1, opacity: 0.75, look: 1, stick: 'fixed', aimMode: 'toggle', raise: true, autoFire: true, leftFire: true, sprintLock: true, assist: true, fireDrag: true, pos: {} };
+const STORE = 'tlf_touch_v2'; // v2: bigger default buttons (moved buttons are saved per id; defaults can change freely)
+const DEF = { scale: 1.2, opacity: 0.75, look: 1, stick: 'fixed', aimMode: 'toggle', raise: true, autoFire: true, leftFire: true, sprintLock: true, assist: true, fireDrag: true, pos: {} };
 let cfg = load();
 function load() { try { const c = JSON.parse(localStorage.getItem(STORE)); return { ...DEF, ...c, pos: { ...(c?.pos || {}) } }; } catch { return { ...DEF, pos: {} }; } }
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(cfg)); } catch {} };
 
 export function initTouch() {
   if (!isTouch()) return;
+  G.touch = true;
   const root = document.createElement('div'); root.id = 'touch';
   root.innerHTML = `<div class="look"></div><div class="move"></div>
     <div class="btns">${CTRL.map(([id, l, a]) => a === 'stick'
@@ -56,9 +58,11 @@ export function initTouch() {
 
   // ---------- layout ----------
   // the default layout is drawn for a 430 px tall screen: shorter phones squeeze it vertically so nothing collides
-  const fitY = () => Math.min(1, innerHeight / 430), fitS = () => Math.max(0.86, Math.min(1, innerHeight / 430));
+  const fitY = () => Math.min(1, (innerHeight - 130) / (278 * Math.pow(cfg.scale, 0.9))), fitS = () => Math.max(0.86, Math.min(1, innerHeight / 430));
   const sizeOf = (id) => def[id][3] * cfg.scale * (cfg.pos[id]?.s || 1) * (cfg.pos[id] ? 1 : fitS());
-  const anchor = (id) => cfg.pos[id] || { ax: def[id][4][0], ay: def[id][4][1], dx: def[id][4][2], dy: def[id][4][3] * (def[id][4][1] === 'b' ? fitY() : 1), s: 1 };
+  // default spots spread out from their corner as the buttons grow, so bigger buttons never pile into each other
+  const spread = () => Math.pow(cfg.scale, 0.9);
+  const anchor = (id) => cfg.pos[id] || { ax: def[id][4][0], ay: def[id][4][1], dx: def[id][4][2] * spread(), dy: def[id][4][3] * spread() * (def[id][4][1] === 'b' ? fitY() : 1), s: 1 };
   function place(id) {
     const el = $(id), a = anchor(id), w = sizeOf(id);
     el.style.width = el.style.height = w + 'px'; el.style.fontSize = Math.max(9, w * (id.startsWith('fire') ? 0.19 : 0.2)) + 'px';
@@ -150,7 +154,7 @@ export function initTouch() {
   function renderEditor() {
     editor.innerHTML = `<b>Touch layout</b><p>Drag any control to move it. Tap one to select it, then change its size.</p>
       <label>${sel ? esc(NAMES[sel]) : 'Selected control'} size <input type="range" min="0.6" max="1.8" step="0.05" value="${sel ? anchor(sel).s || 1 : 1}" data-r="one" ${sel ? '' : 'disabled'}></label>
-      <label>All controls size <input type="range" min="0.7" max="1.5" step="0.05" value="${cfg.scale}" data-r="scale"></label>
+      <label>All controls size <input type="range" min="0.8" max="1.7" step="0.05" value="${cfg.scale}" data-r="scale"></label>
       <label>Opacity <input type="range" min="0.25" max="1" step="0.05" value="${cfg.opacity}" data-r="opacity"></label>
       <label>Look speed <input type="range" min="0.4" max="2.5" step="0.1" value="${cfg.look}" data-r="look"></label>
       <div class="row">Joystick ${opt('stick', 'fixed', 'Fixed')}${opt('stick', 'float', 'Floating')}</div>
@@ -213,10 +217,12 @@ export function initTouch() {
     wasPlay = true;
     const m = P.mounted;
     show('use', !!P.interact); $('use').textContent = P.interact ? shortLabel(P.interact.label) : 'USE';
-    $('jump').textContent = m ? 'SPUR' : 'JUMP';
-    $('run').textContent = m ? 'GALLOP' : 'RUN';
-    $('horse').textContent = m ? 'DISMOUNT' : 'MOUNT';
-    show('pull', m); show('whistle', !m); show('crouch', !m); show('lantern', (G.env?.night ?? 0) > 0.3);
-    show('tonic', !!G.inv?.tonic); show('reload', P.weapon !== 'knife');
+    const car = !!P.car;
+    $('jump').textContent = car ? 'BRAKE' : m ? 'SPUR' : 'JUMP';
+    $('run').textContent = car ? 'BOOST' : m ? 'GALLOP' : 'RUN';
+    $('horse').textContent = car ? 'EXIT' : m ? 'DISMOUNT' : 'MOUNT';
+    for (const id of ['fire', 'aim', 'weapon', 'reflex']) show(id, !car); if (cfg.leftFire) show('fireL', !car);
+    show('pull', m && !car); show('whistle', !m && !car); show('crouch', !m && !car); show('lantern', !car && (G.env?.night ?? 0) > 0.3);
+    show('tonic', !!G.inv?.tonic && !car); show('reload', P.weapon !== 'knife' && !car);
   }, 200);
 }
