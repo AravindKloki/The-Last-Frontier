@@ -5,7 +5,7 @@ import { LOC, PROPS, heightAt, roadDist, riverDist, HALF, SIZE } from './world.j
 import { QUESTS, ITEMS, DOCS, SHOPS, WEAPONS } from './data.js';
 import { currentObjective, dialogueAdvance, dialogueChoose, act } from './quests.js';
 import { tr } from './i18n.js';
-import { speak, splitSpeaker, hush, hasTamilVoice } from './voice.js';
+import { speak, splitSpeaker, hush, hasTamilVoice, TA_F, genderOf } from './voice.js';
 import { ents, labels as entLabels, hpBars, get } from './entities.js';
 import { sfx, setVolume } from './audio.js';
 import { outfits, restyle, HATS } from './characters.js';
@@ -47,7 +47,7 @@ function showSub(who, line, t) {
   el.sub.classList.toggle('narr', !who); el.sub.classList.add('on');
   subT = Math.max(t, 1.2 + line.length * 0.06);
 }
-function bark(who, line, sex) { const shown = tr(line); showSub(tr(who), shown, 3.5); speak(who, line.replace(/\{bounty\}/g, G.bounty), shown, line, sex); }
+function bark(who, line, sex) { const g = genderOf(who, sex), shown = (G.settings?.lang !== 'en' && g === 'f' && TA_F[line]) || tr(line); showSub(tr(who), shown, 3.5); speak(who, line.replace(/\{bounty\}/g, G.bounty), shown, line, g); }
 export function subtitle(text, t = 5) {
   const [enWho, enLine] = splitSpeaker(text), [who, line] = splitSpeaker(tr(text));
   showSub(who, line, t); if (enWho) speak(enWho.replace(/\s*\(.*\)$/, ''), enLine, line);

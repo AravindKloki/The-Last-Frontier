@@ -506,7 +506,8 @@ export function buildWorld(scene, quality) {
   tg.setIndex(new THREE.BufferAttribute(idx, 1)); tg.computeVertexNormals();
   // drawn as a grid of chunks sharing the same vertex buffers, so the GPU skips the ground behind and beside the camera
   const tmat = triplanar(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground', { macro: true });
-  const CH = 10, cs = N / CH, terrain = new THREE.Group(); terrain.userData.noCull = true; terrain.userData.noShot = true; // heightAt covers the ground scene.add(terrain);
+  const CH = 10, cs = N / CH, terrain = new THREE.Group(); terrain.userData.noCull = true; terrain.userData.noShot = true; // heightAt covers the ground
+  scene.add(terrain);
   for (let cj = 0; cj < CH; cj++) for (let ci = 0; ci < CH; ci++) {
     const ci0 = new Uint32Array(cs * cs * 6); let q = 0, lo = 1e9, hi = -1e9;
     for (let j = cj * cs; j < (cj + 1) * cs; j++) for (let i = ci * cs; i < (ci + 1) * cs; i++) { const o = (j * N + i) * 6; for (let k = 0; k < 6; k++) ci0[q++] = idx[o + k]; }

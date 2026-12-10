@@ -47,7 +47,10 @@ function boot() {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: q !== 'low', powerPreference: 'high-performance' }); G.renderer = renderer;
   prBase = Math.min(devicePixelRatio, q === 'high' ? 2 : q === 'medium' ? 1.5 : 1); renderer.setPixelRatio(prBase);
   renderer.setSize(innerWidth, innerHeight);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  // colour grade: filmic ACES, then a touch more saturation and lifted mid-tones so the frontier reads warm and vibrant (free: it runs in the tone-map step)
+  THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',
+    'vec3 CustomToneMapping( vec3 color ) { vec3 c = ACESFilmicToneMapping( color ); float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); return pow( clamp( mix( vec3( l ), c, 1.22 ), 0.0, 1.0 ), vec3( 0.86 ) ); }');
+  renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1.25;
   renderer.shadowMap.enabled = q !== 'low'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene = new THREE.Scene(); initLights(scene); initCull(scene);
   camera = new THREE.PerspectiveCamera(G.settings.fov, innerWidth / innerHeight, 0.1, 2000);
@@ -82,7 +85,7 @@ function buildProps() {
   add(PROPS.saloonMeal, 'Sit down for a hot meal (5 FC)', () => {
     if (G.money < 5) return G.ui.toast('Five credits for the plate, friend.', 'bad');
     G.money -= 5; P.hunger = 100; P.hp = Math.min(P.maxHp || 100, P.hp + 30); P.stamina = 100; sfx('eat'); sfx('coin');
-    subtitle('Silas: Beans, cornbread and a slab of beef. Eat up, Carter.', 4); G.ui.toast('Ate a hot meal: hunger and health restored');
+    subtitle('Silas: Hot beans, cornbread, and a thick slab of beef. Eat up before it goes cold, Carter.', 5); G.ui.toast('Ate a hot meal: hunger and health restored');
   }, null, 2.2);
   add(PROPS.tailor, 'Visit the tailor & barber', () => openPanel('tailor'), null, 2.2);
   add(PROPS.stationBoard, 'Take the handcar to Blackwood', () => P.fastTravel('village'), () => G.flags.station_open);
@@ -233,7 +236,7 @@ function loop(now) {
   }
   if (G.filmOn) { updateAudio(rdt, { combat: false, mode: G.mode, night: env.night, pos: P.pos, rain: 0, speed: 0, altitude: P.pos.y, inTown: false }); clearTapsSoft(); return; }
   if (G.mode !== 'menu' && G.mode !== 'panel' && G.mode !== 'doc') updateEnv(live ? dt : rdt * 0.4);
-  renderer.toneMappingExposure = 1.05 + env.night * 0.32; // eyes adjust to the dark
+  renderer.toneMappingExposure = 1.25 - env.night * 0.25; // brighter days; the mid-tone lift already opens up the night, so nights stay as dark as before
   animateWorld(rdt, env.night); updateLanterns(env.night, G.time, P.model, G.lanternOff);
   updateFx(dt);
   updateAudio(rdt, { combat, mode: G.mode, night: env.night, pos: P.pos, rain: env.rain, speed: P.speed, altitude: P.pos.y, inTown: Math.hypot(P.pos.x, P.pos.z) < 90 });

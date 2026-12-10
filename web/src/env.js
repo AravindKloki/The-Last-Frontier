@@ -71,7 +71,7 @@ export function updateEnv(dt, focus) {
   sun.intensity = (moon ? 1.2 * smoothstep(0, 0.3, -e) : 3.2 * smoothstep(-0.02, 0.15, e)) * (1 - env.cloud * 0.6);
   if (moon) sun.color.set(0x8fa6d8);
   // nights stay readable: a cool moonlit fill instead of the near-black sky colour
-  hemi.intensity = lerp(0.62, 1.15, day) * (1 - env.cloud * 0.25) + 0.1; // darker nights; lamps carry the light
+  hemi.intensity = lerp(0.62, 1.4, day) * (1 - env.cloud * 0.25) + 0.1; // darker nights; lamps carry the light
   hemi.color.copy(top).lerp(C(0xffffff), 0.35).lerp(C(0x7d90b8), env.night * 0.6);
   stars.material.opacity = env.night * (1 - env.cloud);
   const p = G.player ? G.player.pos : new THREE.Vector3();

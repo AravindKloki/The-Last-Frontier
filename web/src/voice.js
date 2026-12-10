@@ -57,6 +57,10 @@ function playClip(lang, en, g) {
   audio.play().catch(() => {});
   return true;
 }
+// Tamil text for a woman saying a shared line, where the female take is worded differently (English line -> Tamil)
+export const TA_F = {};
+// the speaker's voice gender: the NPC's own sex when known, else a guess from the name
+export const genderOf = (who, sex) => (sex === 'f' || sex === 'm' ? sex : profile(who).g);
 function profile(who) {
   const key = (who || '').toLowerCase().replace(/[^a-z ]/g, '').trim();
   for (const k in LEADS) if (key === k || key.split(' ').includes(k)) return LEADS[k];
