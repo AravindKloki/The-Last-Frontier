@@ -78,7 +78,7 @@ export function sfx(name, pos) {
     case 'egg': [784, 988, 1175, 1568].forEach((f, i) => tone(t + i * 0.09, 0.9, f, f, 0.09, 'triangle')); break;
     case 'bell': tone(t, 2.4, 660, 655, 0.15 * v, 'sine'); tone(t, 2, 1320, 1310, 0.05 * v, 'sine'); break;
     // ---- cutscene sound design (storyboard bible cues) ----
-    case 'gust': noiseHit(t, 3.2, 380, 0.22, 'bandpass'); noiseHit(t + 0.8, 2.6, 900, 0.08, 'bandpass'); break;
+    case 'gust': noiseHit(t, 3.2, 380, 0.22 * WIND, 'bandpass'); noiseHit(t + 0.8, 2.6, 900, 0.08 * WIND, 'bandpass'); break;
     case 'gale': for (let i = 0; i < 3; i++) noiseHit(t + i * 1.4, 3, 520 + i * 160, 0.28, 'bandpass'); break;
     case 'anvil': tone(t, 0.9, 1250, 1240, 0.12, 'triangle'); tone(t, 0.6, 2980, 2950, 0.05, 'sine'); noiseHit(t, 0.06, 3000, 0.25, 'highpass'); break;
     case 'wire': tone(t, 0.5, 2200, 900, 0.07, 'sawtooth'); noiseHit(t, 0.05, 4000, 0.2, 'highpass'); break;
@@ -100,13 +100,14 @@ export function sfx(name, pos) {
   }
 }
 
+const WIND = 0.05; // wind at 5% of its former level: players found it distracting
 export function updateAudio(dt, ctx) {
   if (!ac || ac.state !== 'running') return;
   const t = ac.currentTime;
   // wind comes in slow gusts rather than a constant hiss: near silent in calm spells, never indoors, in menus or dialogue
   const gust = Math.max(0, Math.sin(t * 0.21) * 0.6 + Math.sin(t * 0.077 + 1.3) * 0.5 - 0.15);
   const open = G.indoors || ctx.mode !== 'play' ? 0 : 1;
-  windG.gain.setTargetAtTime(open * (0.004 + gust * 0.022 + Math.min(0.03, (ctx.speed || 0) * 0.0025) + (ctx.altitude > 60 ? 0.02 : 0)), t, 1.2);
+  windG.gain.setTargetAtTime(WIND * open * (0.004 + gust * 0.022 + Math.min(0.03, (ctx.speed || 0) * 0.0025) + (ctx.altitude > 60 ? 0.02 : 0)), t, 1.2);
   rainG.gain.setTargetAtTime(ctx.rain * 0.22, t, 0.8);
   updateMusic(ctx);
 }
