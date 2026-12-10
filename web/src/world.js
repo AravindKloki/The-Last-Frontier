@@ -171,6 +171,13 @@ export function heightAt(x, z) {
   for (let i = 0; i < overlays.length; i++) { const o = overlays[i]; if (x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1) { const g = o.at(x, z); if (g > t) return g; } }
   return t;
 }
+// ground under someone standing at height y: walkable surfaces (bridges, decks, scanned floors) count only when they
+// are within a step of their feet, so walking under a bridge never lifts you onto it
+export function groundAt(x, z, y) {
+  const t = terrainAt(x, z); let g = t;
+  for (let i = 0; i < overlays.length; i++) { const o = overlays[i]; if (x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1) { const h = o.at(x, z); if (h > g && h <= y + 1.2) g = h; } }
+  return g;
+}
 export function terrainAt(x, z) {
   const gx = clamp((x + HALF) / CELL, 0, N - 1e-4), gz = clamp((z + HALF) / CELL, 0, N - 1e-4);
   const i = Math.floor(gx), j = Math.floor(gz), fx = gx - i, fz = gz - j;
@@ -215,7 +222,7 @@ export function resolve(pos, r) {
 }
 const inBox = (x, y, z) => { for (const b of colliders) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && y > b.y0 && y < b.y1) return true; return false; };
 export function losClear(a, b) {
-  const d = a.distanceTo(b), n = Math.max(2, Math.ceil(d / 2.5));
+  const d = a.distanceTo(b), n = Math.max(2, Math.ceil(d / 1.5)); // fine enough not to see through a wall
   for (let i = 1; i < n; i++) {
     const t = i / n, x = lerp(a.x, b.x, t), y = lerp(a.y, b.y, t), z = lerp(a.z, b.z, t);
     if (heightAt(x, z) > y || inBox(x, y, z)) return false;
@@ -233,6 +240,27 @@ export function rayWorld(o, dir, maxD) {
     prev = t;
   }
   return maxD;
+}
+
+// A shot: the cheap march above (terrain, collision boxes, trunks) plus a real ray against every visible model, so
+// thin walls, fences, wagons, crates and imported buildings all stop bullets. Characters are tested separately.
+let shotScene = null; const _rc = new THREE.Raycaster(), _hits = [];
+function shotable(o, list) {
+  if (!o.visible || o.userData.noShot || o.userData.rig || o === G.player?.model || o === G.player?.horse?.model) return;
+  if (o.isMesh && !o.isSkinnedMesh && o.layers.mask & 1) {
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (m && !(m.transparent && !m.depthWrite) && !(m.alphaTest > 0) && m.blending !== THREE.AdditiveBlending && m.visible !== false) list.push(o);
+  }
+  for (const c of o.children) shotable(c, list);
+}
+const _list = [];
+export function shotRay(o, dir, maxD) {
+  let d = rayWorld(o, dir, maxD);
+  if (!shotScene) return d;
+  _list.length = 0; for (const c of shotScene.children) shotable(c, _list);
+  _rc.set(o, dir); _rc.near = 0; _rc.far = d;
+  for (const m of _list) { _hits.length = 0; m.raycast(_rc, _hits); for (const h of _hits) if (h.distance < d && h.distance > 0.05) d = h.distance; if (_hits.length) _rc.far = d; }
+  return d;
 }
 
 // ---------- materials & helpers ----------
@@ -432,7 +460,7 @@ export function prop(scene, kind, x, z, ry = 0) {
     for (let i = 0; i < 7; i++) box(0.06, 1.6, 0.06, 0x2a2a2a, -0.9 + (i % 2) * 1.8, 1.95, -1.8 + Math.floor(i / 2) * 1.2, g);
     box(2, 0.08, 4, 0x2a2a2a, 0, 2.75, 0, g); addObst(x, z, 1.8, 3);
   }
-  if (kind === 'lamp') { box(0.12, 3.2, 0.12, 0x2f2a25, 0, 1.6, 0, g); box(0.35, 0.45, 0.35, 0, 0, 3.2, 0, g, windowMat); addObst(x, z, 0.2, 3); const l = vlight(0xffb46a, 0, 17, 1.4); l.position.set(0, 3.1, 0); g.add(l); lamps.push(l); }
+  if (kind === 'lamp') { box(0.12, 3.2, 0.12, 0x2f2a25, 0, 1.6, 0, g); box(0.35, 0.45, 0.35, 0, 0, 3.2, 0, g, windowMat); addObst(x, z, 0.2, 3); const l = vlight(0xffb46a, 0, 30, 1); l.position.set(0, 3.1, 0); g.add(l); lamps.push(l); }
   if (kind === 'signpost') { box(0.14, 2.4, 0.14, 0x4a3a2c, 0, 1.2, 0, g); }
   return g;
 }
@@ -447,6 +475,7 @@ export function signpost(scene, x, z, texts) {
 // ---------- build everything ----------
 export const PROPS = {}; // interactable anchor points
 export function buildWorld(scene, quality) {
+  shotScene = scene;
   // heightmap + terrain mesh
   const V = N + 1, pos = new Float32Array(V * V * 3), col = new Float32Array(V * V * 3), c = new THREE.Color();
   for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) { const x = -HALF + i * CELL, z = -HALF + j * CELL; HM[j * V + i] = rawHeight(x, z); }
@@ -477,7 +506,7 @@ export function buildWorld(scene, quality) {
   tg.setIndex(new THREE.BufferAttribute(idx, 1)); tg.computeVertexNormals();
   // drawn as a grid of chunks sharing the same vertex buffers, so the GPU skips the ground behind and beside the camera
   const tmat = triplanar(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground', { macro: true });
-  const CH = 10, cs = N / CH, terrain = new THREE.Group(); terrain.userData.noCull = true; scene.add(terrain);
+  const CH = 10, cs = N / CH, terrain = new THREE.Group(); terrain.userData.noCull = true; terrain.userData.noShot = true; // heightAt covers the ground scene.add(terrain);
   for (let cj = 0; cj < CH; cj++) for (let ci = 0; ci < CH; ci++) {
     const ci0 = new Uint32Array(cs * cs * 6); let q = 0, lo = 1e9, hi = -1e9;
     for (let j = cj * cs; j < (cj + 1) * cs; j++) for (let i = ci * cs; i < (ci + 1) * cs; i++) { const o = (j * N + i) * 6; for (let k = 0; k < 6; k++) ci0[q++] = idx[o + k]; }
@@ -492,7 +521,7 @@ export function buildWorld(scene, quality) {
   }
   const wn = waterNormals(); wn.repeat.set(180, 180); waterTex = wn;
   const water = new THREE.Mesh(new THREE.PlaneGeometry(SIZE * 2, SIZE * 2), new THREE.MeshPhongMaterial({ color: 0x2f6170, transparent: true, opacity: 0.84, shininess: 120, specular: 0x9ab8c8, normalMap: wn, normalScale: new THREE.Vector2(0.45, 0.45) }));
-  water.rotation.x = -Math.PI / 2; water.position.y = WATER_Y; scene.add(water); waterMesh = water;
+  water.rotation.x = -Math.PI / 2; water.position.y = WATER_Y; water.userData.noShot = true; scene.add(water); waterMesh = water;
 
   const R = rng(1234), near = (x, z, pad) => Object.values(LOC).some((l) => l.r > 0 && Math.hypot(x - l.x, z - l.z) < l.r + pad);
   // trees
@@ -679,7 +708,7 @@ export const lamps = [];
 export function animateWorld(dt, night) {
   const t = G.time;
   windowMat.emissiveIntensity = night * 1.6;
-  const lk = Math.max(0, night - 0.2) * 1.25 * 6; for (const l of lamps) l.intensity = lk;
+  const lk = Math.max(0, night - 0.2) * 1.25 * 15; for (const l of lamps) l.intensity = lk;
   updateInteriors(dt, night);
   if (G.saloonLight) G.saloonLight.intensity = night * 12;
   for (const f of fires) {

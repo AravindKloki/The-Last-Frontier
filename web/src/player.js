@@ -3,7 +3,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { G, clamp, lerp, damp, dampAngle, angDiff } from './util.js';
 import { triplanar } from './tex.js';
-import { heightAt, slopeAt, resolve, rayWorld, WATER_Y, LOC, PROPS, colliders } from './world.js';
+import { heightAt, groundAt, slopeAt, resolve, rayWorld, shotRay, WATER_Y, LOC, PROPS, colliders } from './world.js';
 import { makeHuman, animHuman, makeHorse, animHorse } from './models.js';
 import { dress } from './characters.js';
 import { pickPad, rumble } from './gamepad.js';
@@ -149,7 +149,7 @@ function fire() {
   ray.x += (Math.random() - 0.5) * spread * 2; ray.y += (Math.random() - 0.5) * spread * 2; ray.z += (Math.random() - 0.5) * spread * 2; ray.normalize();
   const along = camPos.distanceTo(camTarget) * 0.95;
   org.copy(camera.position).addScaledVector(ray, along);
-  const wd = rayWorld(org, ray, w.range), hit = hitTest(org, ray, Math.min(wd, w.range));
+  const wd = shotRay(org, ray, w.range), hit = hitTest(org, ray, Math.min(wd, w.range));
   P.model.userData.rig.R.hand.getWorldPosition(muzzle);
   P.model.userData.rig.muzzle.intensity = 6; if (pad) rumble(0.5, 0.7, 90);
   const end = hit ? hit.point : org.clone().addScaledVector(ray, wd);
@@ -346,7 +346,7 @@ function footUpdate(dt, inF, inS, sprint, play) {
   if (play && (tap('ControlLeft') || tap('ControlRight'))) { P.walk = !P.walk; G.ui.toast(P.walk ? 'Walking' : 'Jogging'); }
   desired.set(0, 0, 0).addScaledVector(fwd, inF).addScaledVector(right, inS);
   const mag = Math.min(1, desired.length()); if (mag > 0) desired.normalize();
-  const ground = heightAt(P.pos.x, P.pos.z);
+  const ground = groundAt(P.pos.x, P.pos.z, P.pos.y);
   P.swim = ground < WATER_Y - 1.1;
   let sp = P.crouch ? 1.9 : P.walk ? 1.9 : 4.2;
   if (sprint && !P.crouch && P.stamina > 1 && mag > 0.5) { sp = 7; P.stamina -= dt * 13; P.sprinting = true; if (P.crouch) P.crouch = false; } else P.sprinting = false;
@@ -358,11 +358,11 @@ function footUpdate(dt, inF, inS, sprint, play) {
   if (play && tap('Space') && P.onGround && !P.swim && P.stamina > 8) { P.vel.y = 6.2; P.onGround = false; P.stamina -= 8; if (P.crouch) P.crouch = false; }
   P.vel.y -= 22 * dt;
   const nx = P.pos.x + P.vel.x * dt, nz = P.pos.z + P.vel.z * dt;
-  const ng = heightAt(nx, nz);
+  const ng = groundAt(nx, nz, P.pos.y);
   if (!(slopeAt(nx, nz) > 1.25 && ng > P.pos.y + 0.2)) { P.pos.x = nx; P.pos.z = nz; }
   P.pos.y += P.vel.y * dt;
   resolve(P.pos, 0.35);
-  const g2 = heightAt(P.pos.x, P.pos.z), floor = P.swim ? Math.max(g2, WATER_Y - 1.25) : g2;
+  const g2 = groundAt(P.pos.x, P.pos.z, P.pos.y), floor = P.swim ? Math.max(g2, WATER_Y - 1.25) : g2;
   if (P.pos.y <= floor) { if (!P.onGround && P.vel.y < -14) P.damage((-P.vel.y - 14) * 6); P.pos.y = floor; P.vel.y = 0; P.onGround = true; } else if (P.pos.y > floor + 0.3) P.onGround = false;
   P.speed = Math.hypot(P.vel.x, P.vel.z);
   if (P.aim > 0.3 || G.time - (P.lastShot || -9) < 0.5 || P.melee > 0) P.yaw = dampAngle(P.yaw, G.camYaw, 18, dt);
@@ -395,12 +395,12 @@ function rideUpdate(dt, inF, inS, sprint, play) {
   // the camera settles in behind the horse once the player lets go of it
   if (P.aim < 0.5 && H.speed > 1.2 && idleLook() > 0.9) G.camYaw = dampAngle(G.camYaw, H.yaw, Math.min(3.2, 0.6 + H.speed * 0.18), dt);
   const nx = H.pos.x + Math.sin(H.yaw) * H.speed * dt, nz = H.pos.z + Math.cos(H.yaw) * H.speed * dt;
-  const ng = heightAt(nx, nz), deep = ng < WATER_Y - 2.2;
+  const ng = groundAt(nx, nz, H.pos.y), deep = ng < WATER_Y - 2.2;
   if (!(slopeAt(nx, nz) > 1.05 && ng > H.pos.y + 0.15) && !deep) { H.pos.x = nx; H.pos.z = nz; } else H.speed *= 0.5;
   if (ng < WATER_Y - 0.8) H.speed = Math.min(H.speed, 4);
   const before = H.speed;
   if (resolve(H.pos, 0.9) && before > 9) { H.speed = 2; sfx('neigh', H.pos); G.shake = 0.3; G.ui.toast('Your horse balks at the obstacle'); }
-  H.pos.y = damp(H.pos.y, Math.max(heightAt(H.pos.x, H.pos.z), WATER_Y - 1.4), 20, dt);
+  H.pos.y = damp(H.pos.y, Math.max(groundAt(H.pos.x, H.pos.z, H.pos.y), WATER_Y - 1.4), 20, dt);
   H.gait = H.speed < 0.3 ? 0 : H.speed < 3.5 ? 1 : H.speed < 7 ? 2 : H.speed < 11 ? 3 : 4;
   H.hoofPh += dt * [0, 2.2, 3.4, 3, 3.6][H.gait]; if (H.hoofPh > 1) { H.hoofPh = 0; sfx('hoof'); if (H.gait >= 3) G.fx.burst(H.pos.clone().setY(H.pos.y + 0.1), 'dust', 2, 1.2); }
   const sz = H.model.userData.rig.seatZ || 0;
@@ -415,7 +415,7 @@ function horseIdle(dt) {
     H.speed = damp(H.speed, d > 25 ? 11 : 4, 2, dt);
     H.pos.x += Math.sin(H.yaw) * H.speed * dt; H.pos.z += Math.cos(H.yaw) * H.speed * dt; resolve(H.pos, 0.9);
   } else { H.called = false; H.speed = damp(H.speed, 0, 3, dt); }
-  H.pos.y = Math.max(heightAt(H.pos.x, H.pos.z), WATER_Y - 1.4);
+  H.pos.y = Math.max(groundAt(H.pos.x, H.pos.z, H.pos.y), WATER_Y - 1.4);
   H.gait = H.speed < 0.3 ? 0 : H.speed < 3.5 ? 1 : H.speed < 7 ? 2 : 3;
   H.stamina = Math.min(G.flags.saddle ? 140 : 100, H.stamina + dt * 10);
   if (H.gait) { H.hoofPh += dt * 2.5; if (H.hoofPh > 1) { H.hoofPh = 0; sfx('hoof', H.pos); } }

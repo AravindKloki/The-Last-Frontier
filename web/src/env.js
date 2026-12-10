@@ -68,10 +68,10 @@ export function updateEnv(dt, focus) {
   scene.fog.near = lerp(60, 8, env.fogK); scene.fog.far = lerp(viewFar, 110, env.fogK) * (1 - env.rain * 0.3);
   const moon = e < 0;
   sun.color.setHSL(0.09, lerp(0.2, 0.75, dusk), lerp(0.75, 0.62, dusk));
-  sun.intensity = (moon ? 1.55 * smoothstep(0, 0.3, -e) : 3.2 * smoothstep(-0.02, 0.15, e)) * (1 - env.cloud * 0.6);
+  sun.intensity = (moon ? 1.2 * smoothstep(0, 0.3, -e) : 3.2 * smoothstep(-0.02, 0.15, e)) * (1 - env.cloud * 0.6);
   if (moon) sun.color.set(0x8fa6d8);
   // nights stay readable: a cool moonlit fill instead of the near-black sky colour
-  hemi.intensity = lerp(0.95, 1.15, day) * (1 - env.cloud * 0.25) + 0.12;
+  hemi.intensity = lerp(0.62, 1.15, day) * (1 - env.cloud * 0.25) + 0.1; // darker nights; lamps carry the light
   hemi.color.copy(top).lerp(C(0xffffff), 0.35).lerp(C(0x7d90b8), env.night * 0.6);
   stars.material.opacity = env.night * (1 - env.cloud);
   const p = G.player ? G.player.pos : new THREE.Vector3();

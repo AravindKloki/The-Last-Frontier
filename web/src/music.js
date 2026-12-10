@@ -148,6 +148,8 @@ export function initMusic(ctx, dest, noiseBuf) {
   T.lp = ac.createBiquadFilter(); T.lp.type = 'lowpass'; T.lp.frequency.value = 20000; T.g = ac.createGain();
   ac.createMediaElementSource(T.el).connect(T.lp).connect(T.g).connect(bus);
   T.el.addEventListener('ended', () => { T.playing = false; T.restUntil = ac.currentTime + (MOODS[S.mood]?.rest || 0); T.i++; });
+  // a song that fails to load or stalls tries again shortly instead of leaving the region silent for good
+  T.el.addEventListener('error', () => { if (T.el.src && T.playing) { T.playing = false; T.restUntil = ac.currentTime + 4; T.retry = true; } });
 }
 const T = { el: null, file: null, i: 0, playing: false, restUntil: 0 };
 function trackStart(m, keep) {
@@ -155,8 +157,10 @@ function trackStart(m, keep) {
   T.lp.frequency.setTargetAtTime(m.lp || 20000, ac.currentTime, 0.8);
   if (keep && file === T.file && T.playing) return; // same song carries on across the cut (opening → valley)
   T.i = list.indexOf(file); T.file = file; T.el.src = file; T.el.currentTime = m.offset || 0;
-  T.playing = true; T.restUntil = 0; T.el.play().catch(() => { T.playing = false; });
+  T.playing = true; T.restUntil = 0; tryPlay(m.offset || 0);
 }
+// play() is refused until the player has touched the page (autoplay rules) or when a load is cut off: retry soon
+function tryPlay(at) { T.el.play().then(() => { T.retry = false; }, () => { T.playing = false; T.restUntil = ac.currentTime + 2; T.retry = true; T.at = at; }); }
 function trackStop() { if (T.el && !T.el.paused) T.el.pause(); T.playing = false; }
 function regionMood(c) {
   if (c.combat) return 'combat';
@@ -194,7 +198,13 @@ export function updateMusic(c) {
   if (S.mood === S.want && !(S.hold > t)) bus.gain.setTargetAtTime(level * (MOODS[S.mood]?.vol || 1), t, 0.6);
   const m = MOODS[S.mood]; if (!m) return;
   if (m.track) { // songs: next one after a rest of open air
-    if (!T.playing && T.restUntil && t > T.restUntil) { const f = m.track[T.i % m.track.length]; T.file = f; T.el.src = f; T.el.currentTime = 0; T.playing = true; T.restUntil = 0; T.el.play().catch(() => { T.playing = false; }); }
+    if (!T.playing && T.restUntil && t > T.restUntil) {
+      const f = T.retry && m.track.includes(T.file) ? T.file : m.track[T.i % m.track.length], at = T.retry ? T.at || 0 : 0;
+      if (T.file !== f || T.el.error) { T.file = f; T.el.src = f; }
+      T.el.currentTime = at; T.playing = true; T.restUntil = 0; tryPlay(at);
+    }
+    // the stream died without an 'ended' (tab slept, network drop): pick it up again
+    if (T.playing && T.el.paused && !T.el.ended && ac.state === 'running' && G.mode !== 'title') { T.playing = false; T.restUntil = t + 1; T.retry = true; T.at = T.el.currentTime; }
     return;
   }
   const b8 = 60 / m.bpm / 2;

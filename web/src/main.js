@@ -233,7 +233,7 @@ function loop(now) {
   }
   if (G.filmOn) { updateAudio(rdt, { combat: false, mode: G.mode, night: env.night, pos: P.pos, rain: 0, speed: 0, altitude: P.pos.y, inTown: false }); clearTapsSoft(); return; }
   if (G.mode !== 'menu' && G.mode !== 'panel' && G.mode !== 'doc') updateEnv(live ? dt : rdt * 0.4);
-  renderer.toneMappingExposure = 1.05 + env.night * 0.5; // eyes adjust to the dark
+  renderer.toneMappingExposure = 1.05 + env.night * 0.32; // eyes adjust to the dark
   animateWorld(rdt, env.night); updateLanterns(env.night, G.time, P.model, G.lanternOff);
   updateFx(dt);
   updateAudio(rdt, { combat, mode: G.mode, night: env.night, pos: P.pos, rain: env.rain, speed: P.speed, altitude: P.pos.y, inTown: Math.hypot(P.pos.x, P.pos.z) < 90 });

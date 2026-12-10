@@ -16,7 +16,7 @@ export class VLight extends THREE.Object3D {
 export const vlight = (c, i, d, k) => new VLight(c, i, d, k);
 
 export function initLights(scene) {
-  const n = { low: 3, medium: 4, high: 6, ultra: 8 }[G.settings?.quality] || 4;
+  const n = { low: 4, medium: 5, high: 6, ultra: 8 }[G.settings?.quality] || 5; // enough for your lantern plus the nearest street lamps
   pool = Array.from({ length: n }, () => { const l = new THREE.PointLight(0xffffff, 0, 10, 2); scene.add(l); return l; });
 }
 const shown = (o) => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };

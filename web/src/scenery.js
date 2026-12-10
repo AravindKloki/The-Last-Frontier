@@ -210,7 +210,7 @@ function initGrass() {
       transformed.z += position.y * position.y * 0.12 * sin(uGrassT * 1.3 + gw * 1.7);
       #endif`);
   };
-  const im = new THREE.InstancedMesh(grassGeo(), m, n); im.count = 0; im.frustumCulled = false; im.receiveShadow = true;
+  const im = new THREE.InstancedMesh(grassGeo(), m, n); im.count = 0; im.frustumCulled = false; im.userData.noShot = true; im.receiveShadow = true;
   im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
   scene.add(im);
   grass = { im, n, R, uT, cx: 1e9, cz: 1e9, step: R * Math.sqrt(Math.PI / n) };

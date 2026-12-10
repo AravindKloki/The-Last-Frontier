@@ -5,7 +5,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { vlight } from './lights.js';
 import { G, lerp } from './util.js';
 import {
-  heightAt, LOC, PROPS, colliders, addObst, mat, windowMat, box, signTex, building, inst, pushInst, fence, campfire, tent, prop, signpost, toWorld,
+  heightAt, overlays, LOC, PROPS, colliders, addObst, mat, windowMat, box, signTex, building, inst, pushInst, fence, campfire, tent, prop, signpost, toWorld,
   RAIL_Z, RAIL_X0, RAIL_X1, CANYON,
 } from './world.js';
 
@@ -115,7 +115,7 @@ export function buildChapter2(scene, R) {
   const tr = grp(scene, 0, 0, 0, 0);
   for (let x = DECK.x0 + 2; x < DECK.x1; x += 4) {
     const top = railY(x) - 0.15;
-    for (const s of [-1.3, 1.3]) { const gy = heightAt(x, RAIL_Z + s), h = top - gy; if (h < 0.3) continue; box(0.35, h, 0.35, 0x5a4532, x, gy + h / 2, RAIL_Z + s, tr, 'bark'); }
+    for (const s of [-1.3, 1.3]) { const gy = heightAt(x, RAIL_Z + s), h = top - gy; if (h < 0.3) continue; box(0.35, h, 0.35, 0x5a4532, x, gy + h / 2, RAIL_Z + s, tr, 'bark'); addObst(x, RAIL_Z + s, 0.3, h - 0.3); }
     const gy = heightAt(x, RAIL_Z), h = top - gy; if (h > 2) { const b = box(0.18, Math.hypot(h, 2.6), 0.18, 0x5a4532, x, gy + h / 2, RAIL_Z, tr, 'plank'); b.rotation.x = Math.atan2(2.6, h); }
     if (!(x > GAP.x0 && x < GAP.x1)) box(4.1, 0.25, 3.4, 0x6b543e, x, top, RAIL_Z, tr, 'plank');
   }
@@ -129,6 +129,12 @@ export function buildChapter2(scene, R) {
   });
   c2.brokenRails = new THREE.Group(); scene.add(c2.brokenRails);
   for (let i = 0; i < 3; i++) { const x = GAP.x0 + 2 + i * 4, b = box(4, 0.13, 0.1, 0x6a6c70, x + (R() - 0.5) * 4, heightAt(x, RAIL_Z + 3) + 0.2, RAIL_Z + 3 + i, c2.brokenRails, 'metal'); b.rotation.set(0.3, R() * 2, 0.4); }
+  // the deck is walkable: the trestle top is ground for the player, horses and riders; the gap stays open until each
+  // span is repaired (and again once the train has gone through it)
+  overlays.push({ x0: DECK.x0, x1: DECK.x1, z0: RAIL_Z - 1.7, z1: RAIL_Z + 1.7, at: (x) => {
+    if (x > GAP.x0 && x < GAP.x1) { const i = Math.floor((x - GAP.x0) / 4), f = G.flags || {}; if (!f['trestle_r' + i] || f.train_wrecked) return -Infinity; }
+    return railY(x);
+  } });
   PROPS.repair0 = v3(DECK.x0 + 1, RAIL_Z + 2.4); PROPS.repair1 = v3(360, RAIL_Z + 1.5); PROPS.repair2 = v3(DECK.x1 - 1, RAIL_Z - 2.4);
   const jack = grp(scene, 360, RAIL_Z + 1.5); box(0.6, 1.4, 0.6, 0x3a3f44, 0, 0.7, 0, jack, 'metal'); c2.jack = jack;
   const tn2 = grp(scene, DECK.x0 - 8, RAIL_Z + 7); box(0.2, 2.6, 0.2, 0x3a3a3a, 0, 1.3, 0, tn2); box(0.6, 0.6, 0.15, 0x8a2a20, 0, 2.6, 0, tn2);

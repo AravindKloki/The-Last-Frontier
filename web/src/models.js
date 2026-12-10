@@ -32,8 +32,8 @@ export function updateLanterns(night, t, player, playerOff) {
     L.g.visible = !!lit;
     if (!lit) { L.lamp.intensity = 0; continue; }
     const mine = L.root === player;
-    L.lamp.intensity = (mine ? 5 : 2.6) * k * (0.9 + 0.1 * Math.sin(t * 13 + i) * Math.sin(t * 7.3 + i * 2));
-    L.lamp.distance = mine ? 22 : 13;
+    L.lamp.intensity = (mine ? 22 : 8) * k * (0.9 + 0.1 * Math.sin(t * 13 + i) * Math.sin(t * 7.3 + i * 2));
+    L.lamp.distance = mine ? 40 : 24; L.lamp.decay = 1; // gentle falloff: a wide warm pool, not a hot spot
     L.lan.rotation.x = Math.sin(r.phase * 2) * 0.22 * Math.min(1, r.sp / 3); L.lan.rotation.z = Math.sin(r.phase) * 0.1 * Math.min(1, r.sp / 3);
   }
 }
@@ -85,7 +85,7 @@ export function makeHuman(o = {}) {
   part(GEO.box, 0x2a2622, lantern, 0, -0.02, 0, 'body', 0.015, 0.06, 0.015, 'metal'); // hook
   part(GEO.box, 0x2a2622, lan, 0, 0.09, 0, 'body', 0.11, 0.025, 0.11, 'metal'); part(GEO.box, 0x2a2622, lan, 0, -0.09, 0, 'body', 0.12, 0.03, 0.12, 'metal');
   const glass = new THREE.Mesh(GEO.box, LANTERN_GLOW); glass.scale.set(0.09, 0.15, 0.09); lan.add(glass);
-  const lamp = vlight(0xffa04a, 0, 13, 1.6); lan.add(lamp);
+  const lamp = vlight(0xffb25a, 0, 13, 1.6); lan.add(lamp);
   lantern.visible = false; LANTERNS.push({ g: lantern, lan, lamp, root });
   root.userData.rig = { body, hips, spine, chest, neck, head, hat, skirt, L, R, LL, RL, gun, rifle, knife, holster, muzzle, lantern, phase: Math.random() * 6, fall: 0, sp: 0, t: Math.random() * 10, prevYaw: null, lean: 0, look: 0, lookT: 0, lookTgt: 0, fallDir: Math.random() < 0.5 ? 1 : -1, flinch: 0, air: 0 };
   return root;
