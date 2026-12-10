@@ -211,6 +211,7 @@ export function showMenu(kind, extra = {}) {
   const settings = `<div class="settings"><h3>Settings</h3>
     <label>Mouse sensitivity <input type="range" min="0.3" max="2.5" step="0.1" value="${S.sens}" data-set="sens"></label>
     <label>Field of view <input type="range" min="55" max="95" step="1" value="${S.fov}" data-set="fov"></label>
+    <label>Brightness <input type="range" min="0.6" max="1.5" step="0.05" value="${S.bright ?? 1}" data-set="bright"></label>
     <label>Master volume <input type="range" min="0" max="1" step="0.05" value="${S.volume}" data-set="volume"></label>
     <label>Music <input type="range" min="0" max="1" step="0.05" value="${S.music}" data-set="music"></label>
     <label><input type="checkbox" data-set="invert" ${S.invert ? 'checked' : ''}> Invert vertical look</label>

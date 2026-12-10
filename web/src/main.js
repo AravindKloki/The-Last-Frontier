@@ -128,7 +128,7 @@ function resetState() {
   P.horse.stamina = 100;
 }
 function load(data) {
-  resetState();
+  G.runId = (G.runId || 0) + 1; resetState();
   Object.assign(G, { money: data.money, rep: data.rep, bounty: data.bounty, flags: data.flags || {}, inv: data.inv || {}, journal: data.journal || [], discovered: data.discovered || {}, quests: data.quests || {}, tracked: data.tracked, entState: data.entState || {}, timer: data.timer || null });
   env.hour = data.hour ?? 12;
   const p = data.p; Object.assign(P, { hp: p.hp, hunger: p.hunger, focus: p.focus, ammo: p.ammo, weapon: p.weapon });
@@ -141,7 +141,8 @@ function load(data) {
 function tutorial() {
   G.ui.banner('Chapter 1 — The Return', 'Blackwood Valley, 2189. One hundred and seventeen years after the Great Silence.');
   const lines = ['Elias: Eight years. The valley hasn\'t changed.', 'Elias: I have.', 'Hold W to ride, Shift to gallop. Follow the ◆ on your compass.', 'Press J for your journal and M for the map. Esc pauses.'];
-  lines.forEach((l, i) => setTimeout(() => G.mode === 'play' && subtitle(l, 4.5), 2500 + i * 5000));
+  const run = (G.runId = (G.runId || 0) + 1); // a save loaded meanwhile cancels the tutorial lines
+  lines.forEach((l, i) => setTimeout(() => G.mode === 'play' && G.runId === run && subtitle(l, 4.5), 2500 + i * 5000));
 }
 function newGame() {
   resetState(); env.hour = 16.6; env.wTarget = 'clear'; env.rain = 0; env.fogK = 0; env.cloud = 0;
@@ -236,7 +237,7 @@ function loop(now) {
   }
   if (G.filmOn) { updateAudio(rdt, { combat: false, mode: G.mode, night: env.night, pos: P.pos, rain: 0, speed: 0, altitude: P.pos.y, inTown: false }); clearTapsSoft(); return; }
   if (G.mode !== 'menu' && G.mode !== 'panel' && G.mode !== 'doc') updateEnv(live ? dt : rdt * 0.4);
-  renderer.toneMappingExposure = 1.25 - env.night * 0.25; // brighter days; the mid-tone lift already opens up the night, so nights stay as dark as before
+  renderer.toneMappingExposure = (1.25 - env.night * 0.25) * (G.settings.bright ?? 1); // brighter days; the mid-tone lift already opens up the night, so nights stay as dark as before
   animateWorld(rdt, env.night); updateLanterns(env.night, G.time, P.model, G.lanternOff);
   updateFx(dt);
   updateAudio(rdt, { combat, mode: G.mode, night: env.night, pos: P.pos, rain: env.rain, speed: P.speed, altitude: P.pos.y, inTown: Math.hypot(P.pos.x, P.pos.z) < 90 });
