@@ -154,7 +154,7 @@ function fire() {
   const end = hit ? hit.point : org.clone().addScaledVector(ray, wd);
   G.fx.tracer(muzzle.clone(), end.clone());
   sfx(w.sound); noise(P.pos, 150, 'shot'); G.shake = Math.max(G.shake || 0, 0.12);
-  G.camPitch += w.recoil; G.camYaw += (Math.random() - 0.5) * w.recoil * 0.4; P.bloom = Math.min(1, P.bloom + 0.45);
+  { const k = w.recoil * (G.touchAssist ? 0.5 : 1); G.camPitch += k; P.kick = (P.kick || 0) + k; if (!G.touchAssist) G.camYaw += (Math.random() - 0.5) * k * 0.3; } P.bloom = Math.min(1, P.bloom + 0.45);
   if (hit) {
     const e = hit.ent; let dmg = w.dmg;
     if (hit.zone === 'head') dmg *= w.head; else if (hit.zone === 'limb') dmg *= 0.7;
@@ -245,6 +245,20 @@ const fwd = new THREE.Vector3(), right = new THREE.Vector3(), desired = new THRE
 // otherwise it drifts back in behind them (no fighting the mouse, no circling when only the stick is used)
 let lookClock = 0, lastLook = -9;
 const idleLook = () => lookClock - lastLook;
+// touch aim assist, as in mobile shooters: while aiming or firing, the sights ease onto the nearest hostile near the crosshair
+function aimAssist(dt, looking) {
+  let best = null, bd = 0.32;
+  for (const e of ents) {
+    if (!e.alive || !e.hostile || !e.pos) continue;
+    const dx = e.pos.x - P.pos.x, dz = e.pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d > 75 || d < 1.5) continue;
+    const da = Math.abs(angDiff(Math.atan2(dx, dz), G.camYaw)); if (da < bd) { bd = da; best = [e, dx, dz, d]; }
+  }
+  if (!best) return;
+  const [e, dx, dz, d] = best, k = Math.min(1, dt * (looking ? 2.2 : 5));
+  G.camYaw += angDiff(Math.atan2(dx, dz), G.camYaw) * k;
+  const tp = Math.atan2((e.pos.y + (e.kind === 'human' ? 1.25 : 0.6)) - (P.pos.y + 1.55), d);
+  G.camPitch += (clamp(tp, -1, 0.75) - G.camPitch) * k * 0.6;
+}
 export function updatePlayer(dt, rdt) {
   readPad();
   const sens = 0.0022 * G.settings.sens * (P.aim > 0.5 ? 0.6 : 1);
@@ -254,6 +268,9 @@ export function updatePlayer(dt, rdt) {
   if (Math.abs(lx) + Math.abs(ly) > 0.6) lastLook = lookClock;
   if (G.mode === 'play' && !P.dead) { G.camYaw -= lx * sens; G.camPitch = clamp(G.camPitch - ly * sens * (G.settings.invert ? -1 : 1), -1.0, 0.75); }
   const play = G.mode === 'play' && !P.dead;
+  // the muzzle climbs with each shot and settles back, so holding the trigger never walks the view up into the sky
+  if (P.kick > 0) { const r = Math.min(P.kick, rdt * (0.12 + P.kick * 6)); G.camPitch -= r; P.kick -= r; }
+  if (play && G.touchAssist && (P.aim > 0.5 || mouse.l)) aimAssist(rdt, Math.abs(lx) + Math.abs(ly) > 2);
   const inF = play && !G.duel ? (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) - (pad ? pad.ly : 0) - stick.y : 0;
   const inS = play && !G.duel ? (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + (pad ? pad.lx : 0) + stick.x : 0;
   const sprint = keys.ShiftLeft || keys.ShiftRight || (pad && pad.ls);

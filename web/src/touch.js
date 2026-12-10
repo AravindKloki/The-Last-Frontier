@@ -34,7 +34,7 @@ const CTRL = [
 ];
 const TOP = [['edit', '⚙', 'edit'], ['map', 'MAP', 'KeyM'], ['journal', 'JOURNAL', 'KeyJ'], ['bag', 'BAG', 'KeyI'], ['full', '⛶', 'fs'], ['pause', '❚❚', 'Escape']];
 const STORE = 'tlf_touch_v1';
-const DEF = { scale: 1, opacity: 0.75, look: 1, stick: 'fixed', aimMode: 'toggle', raise: true, autoFire: true, leftFire: true, sprintLock: true, pos: {} };
+const DEF = { scale: 1, opacity: 0.75, look: 1, stick: 'fixed', aimMode: 'toggle', raise: true, autoFire: true, leftFire: true, sprintLock: true, assist: true, fireDrag: true, pos: {} };
 let cfg = load();
 function load() { try { const c = JSON.parse(localStorage.getItem(STORE)); return { ...DEF, ...c, pos: { ...(c?.pos || {}) } }; } catch { return { ...DEF, pos: {} }; } }
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(cfg)); } catch {} };
@@ -66,7 +66,7 @@ export function initTouch() {
     el.style[a.ax === 'r' ? 'right' : 'left'] = Math.max(0, a.dx - w / 2) + 'px';
     el.style[a.ay === 'b' ? 'bottom' : 'top'] = Math.max(0, a.dy - w / 2) + 'px';
   }
-  function layout() { for (const [id] of CTRL) place(id); root.style.setProperty('--op', cfg.opacity); $('fireL').classList.toggle('off', !cfg.leftFire); }
+  function layout() { G.touchAssist = !!cfg.assist; for (const [id] of CTRL) place(id); root.style.setProperty('--op', cfg.opacity); $('fireL').classList.toggle('off', !cfg.leftFire); }
   const centre = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
   layout(); addEventListener('resize', layout);
 
@@ -101,7 +101,7 @@ export function initTouch() {
   const setAim = (on) => { aimOn = on; VIN.aim(on); $('aim').classList.toggle('lit', on); };
   function press(id, t) {
     const c = act[id], b = $(id); b.classList.add('down');
-    const h = { id, last: [t.clientX, t.clientY], raised: false }; held.set(t.identifier, h);
+    const h = { id, last: [t.clientX, t.clientY], start: [t.clientX, t.clientY], drag: false, raised: false }; held.set(t.identifier, h);
     if (c === 'fs' || c === 'edit') return; // on release
     if (c === 'fire') { fireTouches++; VIN.hold = cfg.autoFire; VIN.fire(true); if (cfg.raise && !aimOn) { h.raised = true; VIN.aim(true); } }
     else if (c === 'aim') { if (cfg.aimMode === 'hold') setAim(true); else setAim(!aimOn); }
@@ -129,7 +129,7 @@ export function initTouch() {
       if (editing) { editMove(t); continue; }
       if (t.identifier === mid) { stickMove(t); continue; }
       const p = lk.get(t.identifier); if (p) { lookBy(t.clientX - p[0], t.clientY - p[1], 1.7); p[0] = t.clientX; p[1] = t.clientY; continue; }
-      const h = held.get(t.identifier); if (h && (act[h.id] === 'fire' || act[h.id] === 'aim')) { lookBy(t.clientX - h.last[0], t.clientY - h.last[1], 1.4); h.last = [t.clientX, t.clientY]; }
+      const h = held.get(t.identifier); if (h && cfg.fireDrag && (act[h.id] === 'fire' || act[h.id] === 'aim')) { if (!h.drag) { if (Math.hypot(t.clientX - h.start[0], t.clientY - h.start[1]) < 18) continue; h.drag = true; h.last = [t.clientX, t.clientY]; } lookBy(t.clientX - h.last[0], t.clientY - h.last[1], 1.0); h.last = [t.clientX, t.clientY]; }
     }
   }, { passive: true });
   const endAll = (e) => { for (const t of e.changedTouches) { if (editing) { editEnd(t); continue; } if (t.identifier === mid) stickEnd(); lk.delete(t.identifier); release(t.identifier, e.type === 'touchcancel'); } };
@@ -156,6 +156,7 @@ export function initTouch() {
       <div class="row">Joystick ${opt('stick', 'fixed', 'Fixed')}${opt('stick', 'float', 'Floating')}</div>
       <div class="row">Aim button ${opt('aimMode', 'toggle', 'Tap to toggle')}${opt('aimMode', 'hold', 'Hold')}</div>
       <div class="row">${opt('raise', !cfg.raise, (cfg.raise ? '✓ ' : '') + 'Fire raises sights')}${opt('autoFire', !cfg.autoFire, (cfg.autoFire ? '✓ ' : '') + 'Hold fire to keep shooting')}</div>
+      <div class="row">${opt('assist', !cfg.assist, (cfg.assist ? '✓ ' : '') + 'Aim assist')}${opt('fireDrag', !cfg.fireDrag, (cfg.fireDrag ? '✓ ' : '') + 'Drag fire to turn')}</div>
       <div class="row">${opt('leftFire', !cfg.leftFire, (cfg.leftFire ? '✓ ' : '') + 'Left fire button')}${opt('sprintLock', !cfg.sprintLock, (cfg.sprintLock ? '✓ ' : '') + 'Push stick up to sprint')}</div>
       <div class="row"><button data-e="reset">Reset layout</button><button data-e="done" class="pri">Done</button></div>`;
     root.querySelectorAll('.ctl').forEach((c) => c.classList.toggle('sel', c.dataset.id === sel));
