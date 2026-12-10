@@ -163,6 +163,36 @@ function onPanelClick(e) {
   if (d.sell) { G.money += ITEMS[d.sell].sell; G.inv[d.sell]--; if (!G.inv[d.sell]) delete G.inv[d.sell]; sfx('coin'); renderPanel(); }
 }
 
+// ---------- credits (CC BY 4.0 needs the authors named where players can see them) ----------
+const CREDITS_MODELS = [
+  ['Townsfolk & Elias', 'Citizen NPC Pack 1', '00amza', 'CC BY 4.0'],
+  ['Elias Carter (body)', 'Eric Rigged 001', 'Renderpeople', 'CC BY 4.0'],
+  ['Riders & gang members', 'Characters Extras 01', 'Elbolillo', 'CC BY 4.0'],
+  ['Horses', 'Horse Rigged (Game Ready)', 'abhayexe', 'CC BY 4.0'],
+  ['Hitched horses', 'Free to use – Low Poly Horse', 'chi3dmodel', 'CC BY 4.0'],
+  ['Sunrise Monastery', 'Sunrise Temple Environment', 'Bl4ckGh0st', 'CC BY 4.0'],
+  ['The Forgotten Fortress', 'Monteriggioni: HIGH quality', 'omnidirectional', 'CC BY 4.0'],
+  ["Eagle's Rest", 'Èze Village – France', 'Azad Balabanian', 'CC BY 4.0'],
+  ['The Stacks', 'Residential buildings, villages, country house', 'Metazeon', 'CC BY 4.0'],
+  ['The Drowned House', 'The house lost at sea', 'Michel Donze', 'CC BY-NC 4.0'],
+  ["Trapper's Cabin & homesteads", 'Log Cabin', 'Kless Gyzen', 'CC BY 4.0'],
+  ['Palisades, targets & barrels', 'Medieval Training Grounds', 'heathermichno', 'CC BY 4.0'],
+  ['The Snow Palace', 'TEREM', 'uvnik', 'CC BY 4.0'],
+  ["Tomorrow's City", 'Low_poly City v2', 'Riyan', 'CC BY 4.0'],
+  ['Firs & pines', 'Realistic fir trees pack', 'LOLIPOP', 'CC BY 4.0'],
+  ['Broadleaf trees', 'Gravel Rally tree pack', 'deni_spa', 'CC BY 4.0'],
+  ['Badland rocks', 'Desert Environment', 'SimplePolygon', 'CC BY 4.0'],
+  ['Plank bridges', 'Bridge Pack, Low-Poly', 'Akverse', 'CC BY 4.0'],
+];
+function creditsHTML() {
+  const rows = CREDITS_MODELS.map(([use, title, by, lic]) => `<dt>${esc(use)}</dt><dd>“${esc(title)}” by <b>${esc(by)}</b> (Sketchfab) · ${esc(lic)}</dd>`).join('');
+  return `<div class="controls credits"><h3>Credits</h3><p class="dim">THE LAST FRONTIER — created by AravindKloki.</p>
+    <h3>3D models</h3><dl>${rows}</dl>
+    <p class="dim small">Models were optimised for the web (compressed and simplified). CC BY 4.0: creativecommons.org/licenses/by/4.0 · CC BY-NC 4.0: creativecommons.org/licenses/by-nc/4.0 (non-commercial).</p>
+    <h3>Voices &amp; sound</h3><dl><dt>Tamil voice-over</dt><dd>Voices generated with <b>ElevenLabs</b> (elevenlabs.io)</dd><dt>Songs &amp; films</dt><dd>Recorded songs and cutscene films supplied by the game's creator</dd><dt>Score &amp; effects</dt><dd>Adaptive frontier score and sound effects synthesised in the game</dd></dl>
+    <h3>Technology</h3><dl><dt>3D engine</dt><dd><b>three.js</b> · MIT licence</dd><dt>Fonts</dt><dd><b>Rye</b>, <b>Barlow Condensed</b>, <b>Noto Sans Tamil</b> · Google Fonts, SIL Open Font Licence</dd></dl></div>`;
+}
+
 // ---------- map ----------
 const M = 720, toMap = (x, z) => [((x + HALF) / SIZE) * M, ((z + HALF) / SIZE) * M];
 function buildMap() {
@@ -232,11 +262,12 @@ export function showMenu(kind, extra = {}) {
     <dt>T</dt><dd>Drink tonic</dd><dt>J · M · I</dt><dd>Journal · map · satchel</dd><dt>Esc</dt><dd>Pause</dd><dt>K · F11</dt><dd>Full screen</dd></dl><h3>Xbox controller</h3><dl><dt>Left stick</dt><dd>Move / ride (click: sprint · gallop)</dd><dt>Right stick</dt><dd>Look (click: crouch)</dd><dt>LT · RT</dt><dd>Aim · shoot</dd><dt>A</dt><dd>Jump · continue · confirm</dd><dt>B</dt><dd>Crouch · back</dd><dt>X</dt><dd>Interact · talk · takedown</dd><dt>Y</dt><dd>Mount / dismount</dd><dt>LB · RB</dt><dd>Reflex implant · next weapon (tabs in the journal)</dd><dt>D-pad</dt><dd>↑ whistle horse · ↓ reload · ← tonic · → next weapon · picks replies in dialogue</dd><dt>Start · View</dt><dd>Pause · map</dd></dl><p class="dim">Menus, settings, dialogue and cutscenes all work with the pad. Any standard gamepad (PlayStation, 8BitDo…) uses the same layout.</p></div>`;
   let h = '';
   if (kind === 'title') h = `<div class="title"><h1>The Last Frontier</h1><p class="tagline">When civilization falls, humanity does not disappear. It changes.</p>
-    <nav>${hasSave ? '<button data-m="continue" class="pri">Continue</button>' : ''}<button data-m="new" class="${hasSave ? '' : 'pri'}">New game</button><button data-m="settings">Settings</button>${fsSupported() ? `<button data-m="fullscreen" data-fs="text">${fsElement() ? 'Exit full screen' : 'Full screen'}</button>` : ''}<button data-m="controls">Controls</button></nav>
+    <nav>${hasSave ? '<button data-m="continue" class="pri">Continue</button>' : ''}<button data-m="new" class="${hasSave ? '' : 'pri'}">New game</button><button data-m="settings">Settings</button>${fsSupported() ? `<button data-m="fullscreen" data-fs="text">${fsElement() ? 'Exit full screen' : 'Full screen'}</button>` : ''}<button data-m="controls">Controls</button><button data-m="credits">Credits</button></nav>
     <p class="fine">Chapter 1 · The Return — playable slice of Blackwood Valley. Best with keyboard & mouse or a controller.</p></div>`;
-  else if (kind === 'pause') h = `<div class="title small"><h1>Paused</h1><p class="tagline">${esc(clockText())} · ${esc(env.weather)} · ${G.money} FC</p><nav><button data-m="resume" class="pri">Resume</button><button data-m="journal">Journal</button><button data-m="map">Map</button><button data-m="save">Save game</button><button data-m="load" ${hasSave ? '' : 'disabled'}>Load last save</button><button data-m="settings">Settings</button>${fsSupported() ? `<button data-m="fullscreen" data-fs="text">${fsElement() ? 'Exit full screen' : 'Full screen'}</button>` : ''}<button data-m="controls">Controls</button><button data-m="quit">Quit to title</button></nav></div>`;
-  else if (kind === 'settings') h = settings + `<nav>${G.touchLayout && kind === 'settings' && backTo === 'pause' ? '<button data-m="touchlayout">Touch layout</button>' : ''}<button data-m="back" class="pri">Back</button></nav>`;
+  else if (kind === 'pause') h = `<div class="title small"><h1>Paused</h1><p class="tagline">${esc(clockText())} · ${esc(env.weather)} · ${G.money} FC</p><nav><button data-m="resume" class="pri">Resume</button><button data-m="journal">Journal</button><button data-m="map">Map</button><button data-m="save">Save game</button><button data-m="load" ${hasSave ? '' : 'disabled'}>Load last save</button><button data-m="settings">Settings</button>${fsSupported() ? `<button data-m="fullscreen" data-fs="text">${fsElement() ? 'Exit full screen' : 'Full screen'}</button>` : ''}<button data-m="controls">Controls</button><button data-m="credits">Credits</button><button data-m="quit">Quit to title</button></nav></div>`;
+  else if (kind === 'settings') h = settings + `<nav>${G.touchLayout && kind === 'settings' && backTo === 'pause' ? '<button data-m="touchlayout">Touch layout</button>' : ''}<button data-m="credits">Credits</button><button data-m="back" class="pri">Back</button></nav>`;
   else if (kind === 'controls') h = controls + `<nav><button data-m="back" class="pri">Back</button></nav>`;
+  else if (kind === 'credits') h = creditsHTML() + `<nav><button data-m="back" class="pri">Back</button></nav>`;
   else if (kind === 'death') h = `<div class="title small"><h1 class="red">Dead</h1><p class="tagline">The frontier does not forgive. It does let you try again.</p><nav><button data-m="load" class="pri">Load last save</button><button data-m="quit">Quit to title</button></nav></div>`;
   else if (kind === 'chapter') h = extra.html;
   el.menu.innerHTML = `<div class="mwrap">${h}</div>`;
@@ -247,7 +278,7 @@ function onMenuClick(e) {
   const b = e.target.closest('button[data-m]'); if (!b) return; sfx('ui');
   const m = b.dataset.m;
   if (m === 'fullscreen') { toggleFullscreen().then(syncFullscreenButtons); return; }
-  if (m === 'settings' || m === 'controls') { backTo = G.menuKind; showMenu(m); return; }
+  if (m === 'settings' || m === 'controls' || m === 'credits') { if (G.menuKind === 'title' || G.menuKind === 'pause') backTo = G.menuKind; showMenu(m); return; }
   if (m === 'back') return showMenu(backTo);
   emit('menu', m);
 }
