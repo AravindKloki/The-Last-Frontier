@@ -20,6 +20,7 @@ import { initHorses } from './horses.js';
 import { updatePad } from './gamepad.js';
 import { initLights, updateLights } from './lights.js';
 import { initCull, updateCull } from './cull.js';
+import { initWarm } from './warm.js';
 import { initStory, updateStory, syncStory } from './story.js';
 import './life.js';
 import './script.js';
@@ -54,6 +55,7 @@ function boot() {
   renderer.shadowMap.enabled = q !== 'low'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene = new THREE.Scene(); initLights(scene); initCull(scene);
   camera = new THREE.PerspectiveCamera(G.settings.fov, innerWidth / innerHeight, 0.1, 2000);
+  initWarm(renderer, camera, scene);
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
   bar.style.width = '20%';
   setTimeout(() => {

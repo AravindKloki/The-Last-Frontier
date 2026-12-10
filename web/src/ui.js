@@ -10,6 +10,7 @@ import { ents, labels as entLabels, hpBars, get } from './entities.js';
 import { sfx, setVolume } from './audio.js';
 import { outfits, restyle, HATS } from './characters.js';
 import { env, clockText } from './env.js';
+import { initMinimap, updateMinimap } from './minimap.js';
 import { toggleFullscreen, fsSupported, fsElement, syncFullscreenButtons } from './fullscreen.js';
 
 const $ = (s) => document.querySelector(s);
@@ -19,6 +20,7 @@ let el = {}, panelOpen = null, labelPool = [], barPool = [], mapCanvas, mapBase;
 export function initUI() {
   for (const id of ['hud', 'compass', 'cmarks', 'clock', 'obj', 'toasts', 'hp', 'st', 'fo', 'hs', 'hunger', 'wname', 'wammo', 'money', 'cross', 'hitm', 'prompt', 'labels', 'sub', 'wanted', 'timer', 'hurt', 'vign', 'dlg', 'dwho', 'dline', 'dch', 'lbox', 'panel', 'ptabs', 'pbody', 'doc', 'menu', 'fade', 'banner', 'qmark', 'hint', 'focusfx', 'horsebar'])
     el[id] = document.getElementById(id);
+  initMinimap();
   G.ui = { toast, subtitle, objective: renderObjective, dialogueOpen, dialogueLine, dialogueChoices, dialogueClose, showDoc, openShop, chapterEnd, death, hurtDir, hitmark, bark, banner, fade, hint, weaponFlash: () => { el.wname.classList.remove('flash'); void el.wname.offsetWidth; el.wname.classList.add('flash'); } };
   on('objective', renderObjective);
   el.dlg.addEventListener('click', (e) => { if (!e.target.closest('button')) dialogueAdvance(); });
@@ -224,7 +226,7 @@ export function showMenu(kind, extra = {}) {
     <label>Graphics <select data-set="quality"><option value="low" ${S.quality === 'low' ? 'selected' : ''}>Low</option><option value="medium" ${S.quality === 'medium' ? 'selected' : ''}>Medium</option><option value="high" ${S.quality === 'high' ? 'selected' : ''}>High</option></select></label>
     <p class="dim">Graphics changes apply the next time the game loads.</p></div>`;
   const controls = `<div class="controls"><h3>Controls</h3><dl>
-    <dt>W A S D</dt><dd>Move / ride</dd><dt>Mouse</dt><dd>Look</dd><dt>Shift</dt><dd>Sprint / gallop (hold)</dd><dt>Space</dt><dd>Jump · on horseback: spur to full speed</dd><dt>X</dt><dd>On horseback: pull up hard (the horse rears)</dd><dt>C</dt><dd>Crouch (stealth) · ride slowly</dd><dt>Ctrl</dt><dd>Walk / jog toggle</dd><dt>L</dt><dd>Light / shutter your lantern (night)</dd><dt>V</dt><dd>Swap camera shoulder</dd>
+    <dt>W A S D</dt><dd>Move / ride</dd><dt>Mouse</dt><dd>Look</dd><dt>Shift</dt><dd>Sprint / gallop (hold)</dd><dt>Space</dt><dd>Jump · on horseback: spur to full speed</dd><dt>X</dt><dd>On horseback: pull up hard (the horse rears)</dd><dt>C</dt><dd>Crouch (stealth) · ride slowly</dd><dt>Ctrl</dt><dd>Walk / jog toggle</dd><dt>L</dt><dd>Light / shutter your lantern (night)</dd><dt>V</dt><dd>Swap camera shoulder</dd><dt>N</dt><dd>Show / hide the mini-map</dd>
     <dt>Right mouse</dt><dd>Aim</dd><dt>Left mouse</dt><dd>Shoot / knife</dd><dt>R</dt><dd>Reload</dd><dt>1 2 3 / wheel</dt><dd>Knife · revolver · carbine</dd>
     <dt>Q</dt><dd>Reflex implant (slow time)</dd><dt>E</dt><dd>Interact · talk · takedown from behind</dd><dt>F</dt><dd>Mount / dismount</dd><dt>H</dt><dd>Whistle for your horse</dd>
     <dt>T</dt><dd>Drink tonic</dd><dt>J · M · I</dt><dd>Journal · map · satchel</dd><dt>Esc</dt><dd>Pause</dd><dt>K · F11</dt><dd>Full screen</dd></dl><h3>Xbox controller</h3><dl><dt>Left stick</dt><dd>Move / ride (click: sprint · gallop)</dd><dt>Right stick</dt><dd>Look (click: crouch)</dd><dt>LT · RT</dt><dd>Aim · shoot</dd><dt>A</dt><dd>Jump · continue · confirm</dd><dt>B</dt><dd>Crouch · back</dd><dt>X</dt><dd>Interact · talk · takedown</dd><dt>Y</dt><dd>Mount / dismount</dd><dt>LB · RB</dt><dd>Reflex implant · next weapon (tabs in the journal)</dd><dt>D-pad</dt><dd>↑ whistle horse · ↓ reload · ← tonic · → next weapon · picks replies in dialogue</dd><dt>Start · View</dt><dd>Pause · map</dd></dl><p class="dim">Menus, settings, dialogue and cutscenes all work with the pad. Any standard gamepad (PlayStation, 8BitDo…) uses the same layout.</p></div>`;
@@ -312,6 +314,7 @@ export function updateHUD(dt) {
   let ch = '';
   for (const [t, a, c] of items) { const d = -angDiff(yaw, a); if (Math.abs(d) > 1.6) continue; ch += `<span class="${c}" style="left:${(W / 2 + (d / 1.6) * (W / 2)).toFixed(1)}px">${t}</span>`; }
   el.cmarks.innerHTML = ch;
+  updateMinimap(dt, tp);
   // on-screen objective marker
   if (tp && G.mode === 'play') { const s = project(tp, 2.2), d = Math.round(tp.distanceTo(P.pos)); if (s.ok && d > 6) { el.qmark.style.transform = `translate(${s.x}px,${s.y}px)`; el.qmark.dataset.d = `${d} m`; el.qmark.classList.add('on'); } else el.qmark.classList.remove('on'); } else el.qmark.classList.remove('on');
   // NPC labels and stealth awareness
