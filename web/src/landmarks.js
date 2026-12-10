@@ -118,7 +118,9 @@ function travel(to, line, after) {
     G.ui.fade(false); if (line) G.ui.subtitle(line, 5); after?.();
   }, 900);
 }
-const pbox = (w, h, d, c, x, y, z, parent) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: c })); m.position.set(x, y, z); parent.add(m); return m; };
+// brown things are timber, everything else stone or concrete: every prop gets a surface texture, never a flat colour
+const tkind = (c) => { const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255; return r > b + 18 && r >= g ? 'plank' : 'rock'; };
+const pbox = (w, h, d, c, x, y, z, parent) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c, tkind(c))); m.position.set(x, y, z); parent.add(m); return m; };
 
 export function initLandmarks(sc, em) {
   scene = sc; envMap = em; addTA(TA_LM);
@@ -212,12 +214,12 @@ function eagle() {
   const tower = (x, z, h) => { const g = new THREE.Group(); g.position.set(x, terrainAt(x, z), z); scene.add(g); for (const [a, b] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) pbox(0.35, h, 0.35, 0x5a4330, a, h / 2, b, g); pbox(4.2, 0.4, 4.2, 0x4a3524, 0, h, 0, g); return g; };
   const t0 = tower(B.x, B.z, 12), t1 = tower(L.x + 8, L.z, 6);
   const p0 = t0.position.clone().add(new THREE.Vector3(0, 12.4, 0)), p1 = t1.position.clone().add(new THREE.Vector3(0, 6.4, 0));
-  const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, p0.distanceTo(p1), 5), new THREE.MeshLambertMaterial({ color: 0x2a2622 }));
+  const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, p0.distanceTo(p1), 5), mat(0x2a2622, 'metal'));
   cable.position.copy(p0).lerp(p1, 0.5); cable.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p1.clone().sub(p0).normalize()); scene.add(cable);
   const cage = pbox(1.8, 2.2, 1.8, 0x3c3a36, 0, 1.2, 0, t0); cage.material.wireframe = true;
   // the Gathering's camp: tents, a fire ring and the war table
   const cg = new THREE.Group(); cg.position.copy(camp); scene.add(cg);
-  for (const [x, z, r] of [[-6, -5, 0.4], [-7, 4, -0.3], [3, 7, 1.2]]) { const t = new THREE.Mesh(new THREE.ConeGeometry(2.2, 2.8, 4), new THREE.MeshLambertMaterial({ color: 0xb9a98a })); t.position.set(x, 1.4, z); t.rotation.y = r; cg.add(t); }
+  for (const [x, z, r] of [[-6, -5, 0.4], [-7, 4, -0.3], [3, 7, 1.2]]) { const t = new THREE.Mesh(new THREE.ConeGeometry(2.2, 2.8, 4), mat(0xb9a98a, 'cloth')); t.position.set(x, 1.4, z); t.rotation.y = r; cg.add(t); }
   for (let i = 0; i < 8; i++) pbox(0.5, 0.3, 0.5, 0x6d6a62, Math.cos(i * 0.785) * 1.3 - 2, 0.15, Math.sin(i * 0.785) * 1.3, cg);
   pbox(2.4, 0.12, 1.4, 0x6b4f33, 2, 0.95, -2, cg); for (const [x, z] of [[1, -2.55], [3, -2.55], [1, -1.45], [3, -1.45]]) pbox(0.12, 0.95, 0.12, 0x4a3524, x, 0.47, z, cg);
   PROPS.liftBottom = new THREE.Vector3(B.x + 3, terrainAt(B.x + 3, B.z), B.z);

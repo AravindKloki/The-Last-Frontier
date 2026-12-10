@@ -2,6 +2,7 @@
 // the Reflex implant (slow-motion focus), survival needs, interactions, the street duel and fast travel.
 import * as THREE from '../vendor/three.module.min.js';
 import { G, clamp, lerp, damp, dampAngle, angDiff } from './util.js';
+import { triplanar } from './tex.js';
 import { heightAt, slopeAt, resolve, rayWorld, WATER_Y, LOC, PROPS, colliders } from './world.js';
 import { makeHuman, animHuman, makeHorse, animHorse } from './models.js';
 import { dress } from './characters.js';
@@ -32,7 +33,7 @@ export function initInput(canvas) {
 function lock(canvas) { if (G.mode === 'play' && document.pointerLockElement !== canvas) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch {} } }
 // virtual input for the on-screen touch controls (touch.js): a move stick, look drags and the fire / aim buttons
 export const stick = { x: 0, y: 0 };
-export const VIN = { look: (dx, dy) => { mdx += dx; mdy += dy; }, fire: (on) => { mouse.l = on; if (on && G.mode === 'play') mouse.lp = true; }, aim: (on) => { mouse.r = on; } };
+export const VIN = { look: (dx, dy) => { mdx += dx; mdy += dy; }, fire: (on) => { mouse.l = on; if (on && G.mode === 'play') mouse.lp = true; }, aim: (on) => { mouse.r = on; }, hold: false };
 export const tap = (c) => { const v = pressed[c]; pressed[c] = false; return v; };
 export function clearTaps() { for (const k in pressed) pressed[k] = false; mouse.lp = false; wheel = 0; }
 let pad = null, padPrev = {};
@@ -269,7 +270,7 @@ export function updatePlayer(dt, rdt) {
     wheel = 0;
     if (tap('KeyR')) reload();
     if (tap('KeyT')) { if (G.inv.tonic) useItem('tonic'); else G.ui.toast('No tonic'); }
-    if ((mouse.lp || (mouse.l && P.weapon === 'revolver' && false)) && !P.swim && G.mode === 'play') { if (!G.duel || G.duel.phase === 'draw') fire(); }
+    if ((mouse.lp || (mouse.l && VIN.hold && WEAPONS[P.weapon].melee !== true && P.fireCD <= 0 && P.ammo[P.weapon]?.clip > 0)) && !P.swim && G.mode === 'play') { if (!G.duel || G.duel.phase === 'draw') fire(); }
     mouse.lp = false;
     if (tap('KeyQ') && !G.duel) { if (P.focusOn) P.focusOn = false; else if (P.focus > 15) { P.focusOn = true; sfx('focus'); } }
     if (tap('KeyH') && !P.mounted) { H.called = true; sfx('whistle'); }
@@ -397,7 +398,7 @@ function updateReins(wShow) {
   if (!reins) {
     if (!P.model.parent) return;
     const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0, 0.5);
-    const m = new THREE.MeshLambertMaterial({ color: 0x3a2416 });
+    const m = triplanar(new THREE.MeshLambertMaterial({ color: 0x3a2416 }), 'cloth', { local: true }); // leather reins
     reins = [new THREE.Mesh(g, m), new THREE.Mesh(g, m)]; for (const r of reins) { r.castShadow = true; P.model.parent.add(r); }
   }
   const on = P.mounted && real?.head && !P.dead;

@@ -239,7 +239,7 @@ export function rayWorld(o, dir, maxD) {
 const MC = {};
 // every solid surface gets procedural triplanar detail (see tex.js); kind picks wood, rock, cloth...
 export const mat = (c, kind = 'grain', local = false) => (MC[`${c}|${kind}|${local}`] ||= triplanar(new THREE.MeshLambertMaterial({ color: c }), kind, { local }));
-export const windowMat = new THREE.MeshLambertMaterial({ color: 0x2b2a22, emissive: 0xffa850, emissiveIntensity: 0 });
+export const windowMat = triplanar(new THREE.MeshLambertMaterial({ color: 0x2b2a22, emissive: 0xffa850, emissiveIntensity: 0 }), 'metal', { k: 0.35 }); // dusty glass
 export const glowMat = new THREE.MeshBasicMaterial({ color: 0x6ff0e6 });
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 export function box(w, h, d, c, x, y, z, parent, m) {
@@ -631,7 +631,7 @@ export function buildWorld(scene, quality) {
   addObst(rl.x, rl.z, 2.6, 30);
   PROPS.shard_relay = new THREE.Vector3(rl.x + 4, 0, rl.z + 3); prop(scene, 'terminal', PROPS.shard_relay.x, PROPS.shard_relay.z, -0.6);
   const dr = LOC.drone, dg = new THREE.Group(); dg.position.set(dr.x, heightAt(dr.x, dr.z), dr.z); dg.rotation.set(0.2, 0.7, 0.15); scene.add(dg);
-  const fus = new THREE.Mesh(new THREE.CapsuleGeometry(1.4, 7, 6, 12), new THREE.MeshStandardMaterial({ color: 0x4a5056, metalness: 0.6, roughness: 0.5 })); fus.rotation.z = Math.PI / 2; fus.position.y = 1; fus.castShadow = true; dg.add(fus);
+  const fus = new THREE.Mesh(new THREE.CapsuleGeometry(1.4, 7, 6, 12), triplanar(new THREE.MeshStandardMaterial({ color: 0x4a5056, metalness: 0.6, roughness: 0.5 }), 'metal')); fus.rotation.z = Math.PI / 2; fus.position.y = 1; fus.castShadow = true; dg.add(fus);
   const wing = box(3, 0.2, 9, 0x3c4146, -0.5, 1.4, 0, dg); wing.rotation.x = 0.3;
   box(0.9, 0.4, 0.1, 0, 4.6, 1.2, 0, dg, new THREE.MeshBasicMaterial({ color: 0xff2a2a })).rotation.y = Math.PI / 2;
   const scorch = new THREE.Mesh(new THREE.CircleGeometry(9, 20), mat(0x2b2622)); scorch.rotation.x = -Math.PI / 2; scorch.position.set(dr.x, heightAt(dr.x, dr.z) + 0.08, dr.z); scene.add(scorch);
